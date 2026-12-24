@@ -33,8 +33,8 @@ Sentinel-AI/
 - [x] **Phase 2:** Cameras, secure video upload, job tracking & interactive Zone/Tripwire Drawer
 - [x] **Phase 3:** 3-Stage CV pipeline (Motion Gate, ONNX YOLO + ByteTrack, Rules, Evidence Builder)
 - [x] **Phase 4:** Operations dashboard, timeline scrubber, cost funnel card, review flow & `/demo` mode
-- [ ] **Phase 5:** Hybrid RAG (`pgvector` + `tsvector` + RRF) & replaceable VLM adapter
-- [ ] **Phase 6:** Cyclic LangGraph workflow & deterministic grounding verifier
+- [x] **Phase 5:** Hybrid RAG (`pgvector` + `tsvector` + RRF) & replaceable VLM adapter
+- [x] **Phase 6:** Cyclic LangGraph workflow & deterministic grounding verifier
 - [ ] **Phase 7:** `eval/` benchmark suite & `/benchmarks` page
 - [ ] **Phase 8:** Split deployment (Vercel + Docker + Supabase), hardening & portfolio demo
 

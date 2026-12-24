@@ -38,8 +38,8 @@ export default function DashboardPage() {
             <li className="text-ok">✓ Phase 2 — Cameras, secure upload, job tracking, Zone/Tripwire Drawer</li>
             <li className="text-ok">✓ Phase 3 — 3-stage CV pipeline (Motion Gate + ONNX YOLO + ByteTrack)</li>
             <li className="text-ok">✓ Phase 4 — Timeline scrubber, cost funnel card, review flow & /demo</li>
-            <li>○ Phase 5 — Hybrid RAG (pgvector + tsvector + RRF) & VLM adapter</li>
-            <li>○ Phase 6 — Cyclic LangGraph & deterministic grounding verifier</li>
+            <li className="text-ok">✓ Phase 5 — Hybrid RAG (pgvector + tsvector + RRF) & VLM adapter</li>
+            <li className="text-ok">✓ Phase 6 — Cyclic LangGraph & deterministic grounding verifier</li>
             <li>○ Phase 7 — Reproducible eval/ benchmarks</li>
           </ul>
         </div>
