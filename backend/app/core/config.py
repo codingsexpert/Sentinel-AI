@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""
     supabase_jwt_secret: str = ""
+    supabase_jwks_url: str = ""
     supabase_storage_bucket: str = "incident-evidence"
     database_url: str = ""
 
