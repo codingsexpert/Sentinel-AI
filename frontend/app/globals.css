@@ -2,60 +2,107 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Light Theme (default — crisp modern white enterprise palette) */
 :root {
+  color-scheme: light;
+  --c-canvas: 244 246 249;       /* #F4F6F9 */
+  --c-surface: 255 255 255;      /* #FFFFFF */
+  --c-surface-alt: 241 245 249;  /* #F1F5F9 */
+  --c-border: 226 232 240;       /* #E2E8F0 */
+  --c-ink: 15 23 42;             /* #0F172A */
+  --c-ink-muted: 71 85 105;      /* #475569 */
+  --c-accent: 37 99 235;         /* #2563EB */
+  --c-sev-low: 2 132 199;        /* #0284C7 */
+  --c-sev-medium: 217 119 6;     /* #D97706 */
+  --c-sev-high: 234 88 12;       /* #EA580C */
+  --c-sev-critical: 220 38 38;   /* #DC2626 */
+  --c-ok: 22 163 74;             /* #16A34A */
+}
+
+/* Dark Theme (obsidian operations palette) */
+html.dark {
   color-scheme: dark;
+  --c-canvas: 11 13 16;          /* #0B0D10 */
+  --c-surface: 18 22 27;         /* #12161B */
+  --c-surface-alt: 24 29 36;     /* #181D24 */
+  --c-border: 37 44 54;          /* #252C36 */
+  --c-ink: 238 241 245;          /* #EEF1F5 */
+  --c-ink-muted: 152 162 179;    /* #98A2B3 */
+  --c-accent: 59 130 246;        /* #3B82F6 */
+  --c-sev-low: 56 189 248;       /* #38BDF8 */
+  --c-sev-medium: 245 158 11;    /* #F59E0B */
+  --c-sev-high: 249 115 22;      /* #F97316 */
+  --c-sev-critical: 239 68 68;   /* #EF4444 */
+  --c-ok: 34 197 94;             /* #22C55E */
 }
 
 body {
-  @apply bg-canvas text-ink antialiased;
+  @apply bg-canvas text-ink antialiased transition-colors duration-150;
   background-image: radial-gradient(
-    ellipse 80% 50% at 50% -20%,
-    rgba(59, 130, 246, 0.08),
+    ellipse 80% 45% at 50% -18%,
+    rgba(37, 99, 235, 0.06),
     transparent
   );
   background-attachment: fixed;
 }
 
-/* Subtle premium card elevation */
+html.dark body {
+  background-image: radial-gradient(
+    ellipse 80% 50% at 50% -20%,
+    rgba(59, 130, 246, 0.08),
+    transparent
+  );
+}
+
+/* Theme-aware premium elevated card */
 .card-surface {
-  @apply rounded-xl border border-white/[0.07] bg-surface;
+  @apply rounded-xl border border-border bg-surface;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04),
+    0 1px 3px 0 rgba(15, 23, 42, 0.03);
+}
+
+html.dark .card-surface {
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.035),
     0 1px 2px 0 rgba(0, 0, 0, 0.35);
 }
 
-/* Custom sleek dark select dropdown (replaces ugly native macOS chrome) */
+/* Theme-aware custom sleek select dropdown */
 .ui-select {
-  @apply appearance-none rounded-lg border border-white/[0.09] bg-canvas py-1.5 pl-3 pr-8 text-xs text-ink outline-none transition-colors hover:border-white/[0.16] focus:border-accent;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2398A2B3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  @apply appearance-none rounded-lg border border-border bg-canvas py-1.5 pl-3 pr-8 text-xs text-ink outline-none transition-colors hover:border-inkMuted/40 focus:border-accent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.6rem center;
 }
 
+html.dark .ui-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2398A2B3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
 /* Crisp focus rings for keyboard accessibility */
 *:focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid rgb(var(--c-accent));
   outline-offset: 2px;
 }
 
-/* Subtle dark scrollbars on macOS / Chrome */
+/* Theme-aware scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0d10;
+  background: rgb(var(--c-canvas));
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #252c36;
+  background: rgb(var(--c-border));
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: rgb(var(--c-ink-muted) / 0.5);
 }
 
 input[type="range"] {
-  accent-color: #3b82f6;
+  accent-color: rgb(var(--c-accent));
 }

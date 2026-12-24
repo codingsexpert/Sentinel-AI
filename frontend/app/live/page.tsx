@@ -363,7 +363,7 @@ export default function LiveCameraPage() {
           <button
             type="button"
             onClick={startCamera}
-            className="inline-flex items-center gap-1.5 rounded-md bg-ok px-3.5 py-1.5 text-xs font-semibold text-canvas hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-md bg-ok px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
           >
             <Video className="h-4 w-4" aria-hidden="true" />
             Start Mac Camera
@@ -396,7 +396,7 @@ export default function LiveCameraPage() {
             />
             {!active ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/95 p-6 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surfaceAlt text-inkMuted ring-1 ring-white/[0.07]">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surfaceAlt text-inkMuted ring-1 ring-border">
                   <Camera className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <p className="mt-3.5 text-sm font-semibold">Mac Camera is off</p>
@@ -407,7 +407,7 @@ export default function LiveCameraPage() {
                 <button
                   type="button"
                   onClick={startCamera}
-                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-ok px-4 text-xs font-semibold text-canvas transition-opacity hover:opacity-90"
+                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-ok px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90"
                 >
                   <Video className="h-4 w-4" aria-hidden="true" />
                   Start Mac Camera
@@ -658,7 +658,7 @@ export default function LiveCameraPage() {
               />
             </div>
 
-            <div className="border-t border-white/[0.07] pt-3">
+            <div className="border-t border-border pt-3">
               <p className="mb-2 text-[11px] text-inkMuted">Quick Zone Presets</p>
               <div className="grid grid-cols-3 gap-1.5">
                 <button
@@ -667,7 +667,7 @@ export default function LiveCameraPage() {
                   className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors ${
                     zone.x1 === 0.25
                       ? "border-accent bg-accent/15 text-ink"
-                      : "border-white/[0.08] bg-canvas text-inkMuted hover:border-white/[0.2] hover:text-ink"
+                      : "border-border bg-canvas text-inkMuted hover:border-inkMuted/40 hover:text-ink"
                   }`}
                 >
                   Center
@@ -678,7 +678,7 @@ export default function LiveCameraPage() {
                   className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors ${
                     zone.x1 === 0.05
                       ? "border-accent bg-accent/15 text-ink"
-                      : "border-white/[0.08] bg-canvas text-inkMuted hover:border-white/[0.2] hover:text-ink"
+                      : "border-border bg-canvas text-inkMuted hover:border-inkMuted/40 hover:text-ink"
                   }`}
                 >
                   Left
@@ -689,7 +689,7 @@ export default function LiveCameraPage() {
                   className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors ${
                     zone.x1 === 0.52
                       ? "border-accent bg-accent/15 text-ink"
-                      : "border-white/[0.08] bg-canvas text-inkMuted hover:border-white/[0.2] hover:text-ink"
+                      : "border-border bg-canvas text-inkMuted hover:border-inkMuted/40 hover:text-ink"
                   }`}
                 >
                   Right

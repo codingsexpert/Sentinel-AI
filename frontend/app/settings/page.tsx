@@ -79,7 +79,7 @@ export default function SettingsPage() {
         </h2>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {SUMMARY.map(({ label, value }) => (
-            <div key={label} className="rounded-lg border border-white/[0.06] bg-canvas p-3.5">
+            <div key={label} className="rounded-lg border border-border bg-canvas p-3.5">
               <dt className="text-[11px] text-inkMuted">{label}</dt>
               <dd className="mt-1 font-mono text-xs font-semibold text-ink">{value}</dd>
             </div>

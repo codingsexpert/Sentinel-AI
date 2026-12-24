@@ -81,7 +81,7 @@ export default function PoliciesPage() {
       title="Policies & Hybrid Search"
       subtitle="Compare semantic, keyword, and Reciprocal Rank Fusion (RRF) policy retrieval"
     >
-      <div className="mb-4 rounded-lg border border-white/[0.06] bg-surface/60 px-4 py-2.5 text-xs text-inkMuted">
+      <div className="mb-4 rounded-lg border border-border bg-surface px-4 py-2.5 text-xs text-inkMuted">
         Sample SOP corpus — hybrid ranking blends semantic similarity with exact policy-code and
         schedule matching. Try <span className="font-mono text-ink">loading bay</span> or{" "}
         <span className="font-mono text-ink">high-visibility</span>.
@@ -98,7 +98,7 @@ export default function PoliciesPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search policy codes, schedules, or procedures..."
-            className="h-9 w-full rounded-lg border border-white/[0.09] bg-canvas pl-9 pr-3 text-xs outline-none focus:border-accent"
+            className="h-9 w-full rounded-lg border border-border bg-canvas pl-9 pr-3 text-xs outline-none focus:border-accent"
           />
         </div>
         <select
@@ -141,12 +141,12 @@ export default function PoliciesPage() {
 
                   <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
                     {item.vr ? (
-                      <span className="rounded-full border border-white/[0.08] bg-canvas px-2 py-0.5 text-inkMuted">
+                      <span className="rounded-full border border-border bg-canvas px-2 py-0.5 text-inkMuted">
                         vec #{item.vr}
                       </span>
                     ) : null}
                     {item.fr ? (
-                      <span className="rounded-full border border-white/[0.08] bg-canvas px-2 py-0.5 text-inkMuted">
+                      <span className="rounded-full border border-border bg-canvas px-2 py-0.5 text-inkMuted">
                         fts #{item.fr}
                       </span>
                     ) : null}

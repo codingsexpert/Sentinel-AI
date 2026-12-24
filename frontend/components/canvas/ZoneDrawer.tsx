@@ -260,14 +260,14 @@ export function ZoneDrawer({
   return (
     <div className="space-y-4">
       {/* Single clean toolbar bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-white/[0.07] bg-canvas/50 p-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-canvas/70 p-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Zone name"
-            className="h-8 w-40 rounded-md border border-white/[0.09] bg-surface px-2.5 text-xs outline-none focus:border-accent"
+            className="h-8 w-40 rounded-md border border-border bg-surface px-2.5 text-xs outline-none focus:border-accent"
           />
           <select
             value={shapeType}
@@ -293,7 +293,7 @@ export function ZoneDrawer({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.09] bg-surfaceAlt px-2.5 text-xs font-medium transition-colors hover:bg-white/[0.08]">
+          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surfaceAlt px-2.5 text-xs font-medium transition-colors hover:bg-border/60">
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
             Frame
             <input
@@ -307,7 +307,7 @@ export function ZoneDrawer({
             type="button"
             onClick={() => setPoints((prev) => prev.slice(0, -1))}
             disabled={points.length === 0}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.09] bg-surfaceAlt px-2.5 text-xs transition-colors hover:bg-white/[0.08] disabled:opacity-40"
+            className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-surfaceAlt px-2.5 text-xs transition-colors hover:bg-border/60 disabled:opacity-40"
           >
             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
             Undo
@@ -319,7 +319,7 @@ export function ZoneDrawer({
               setError(null);
             }}
             disabled={points.length === 0}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-white/[0.09] bg-surfaceAlt px-2.5 text-xs text-inkMuted transition-colors hover:bg-white/[0.08] hover:text-ink disabled:opacity-40"
+            className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-surfaceAlt px-2.5 text-xs text-inkMuted transition-colors hover:bg-border/60 hover:text-ink disabled:opacity-40"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             Clear
@@ -358,7 +358,7 @@ export function ZoneDrawer({
       </div>
 
       <div className="grid items-stretch gap-4 lg:grid-cols-2">
-        <div className="flex flex-col rounded-lg border border-white/[0.07] bg-canvas p-3.5">
+        <div className="flex flex-col rounded-lg border border-border bg-canvas p-3.5">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-inkMuted">
             Saved Zones ({zones.length})
           </p>
@@ -369,7 +369,7 @@ export function ZoneDrawer({
               {zones.map((z) => (
                 <li
                   key={z.id}
-                  className="flex items-center justify-between rounded-md border border-white/[0.05] bg-surface px-3 py-2 text-xs"
+                  className="flex items-center justify-between rounded-md border border-border bg-surface px-3 py-2 text-xs"
                 >
                   <span className="truncate">
                     <strong className="font-medium">{z.name}</strong>{" "}
@@ -391,7 +391,7 @@ export function ZoneDrawer({
           )}
         </div>
 
-        <div className="flex flex-col rounded-lg border border-white/[0.07] bg-canvas p-3.5">
+        <div className="flex flex-col rounded-lg border border-border bg-canvas p-3.5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-inkMuted">
               Coordinate Payload (0..1)
@@ -409,7 +409,7 @@ export function ZoneDrawer({
                 setCopied(true);
                 window.setTimeout(() => setCopied(false), 1500);
               }}
-              className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-surface px-2 py-0.5 text-[10px] font-medium text-inkMuted hover:text-ink"
+              className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 text-[10px] font-medium text-inkMuted hover:text-ink"
             >
               {copied ? (
                 <>

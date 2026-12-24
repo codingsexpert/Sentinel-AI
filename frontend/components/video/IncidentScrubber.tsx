@@ -138,19 +138,19 @@ export function IncidentScrubber({
         </svg>
 
         {isDemo ? (
-          <span className="absolute right-3.5 top-3.5 rounded-md border border-severity-medium/40 bg-canvas/85 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wide text-severity-medium backdrop-blur">
+          <span className="absolute right-3.5 top-3.5 rounded-md border border-amber-400/40 bg-[#0B0D10]/85 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wide text-amber-300 backdrop-blur">
             DEMO WALKTHROUGH
           </span>
         ) : null}
       </div>
 
       {/* Controls & Integrated Marker Track */}
-      <div className="space-y-3 border-t border-white/[0.07] p-4">
+      <div className="space-y-3 border-t border-border p-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setPlaying((p) => !p)}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-surfaceAlt text-ink transition-colors hover:bg-white/[0.1]"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surfaceAlt text-ink transition-colors hover:bg-border/60"
             aria-label={playing ? "Pause preview" : "Play preview"}
           >
             {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
@@ -197,8 +197,8 @@ export function IncidentScrubber({
             onClick={() => setShowOverlay((v) => !v)}
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
               showOverlay
-                ? "border-accent/40 bg-accent/15 text-blue-200"
-                : "border-white/[0.09] bg-surfaceAlt text-inkMuted hover:text-ink"
+                ? "border-accent/40 bg-accent/15 text-accent"
+                : "border-border bg-surfaceAlt text-inkMuted hover:text-ink"
             }`}
           >
             {showOverlay ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
@@ -217,7 +217,7 @@ export function IncidentScrubber({
                 className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   isActive
                     ? "border-accent bg-accent/15 text-ink"
-                    : "border-white/[0.08] bg-canvas text-inkMuted hover:border-accent/50 hover:text-ink"
+                    : "border-border bg-canvas text-inkMuted hover:border-accent/50 hover:text-ink"
                 }`}
               >
                 <span className={`h-2 w-2 rounded-full ${MARKER_COLOR[m.severity]}`} />

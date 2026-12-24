@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   Activity,
   BarChart3,
@@ -169,9 +170,10 @@ export function AppShell({
                 ) : null}
               </div>
             </div>
-            {actions ? (
-              <div className="flex flex-wrap items-center gap-2">{actions}</div>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {actions}
+              <ThemeToggle />
+            </div>
           </div>
         </header>
 

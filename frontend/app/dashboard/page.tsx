@@ -165,8 +165,8 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          <div className="mt-4 flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.1] bg-canvas/40 px-6 py-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surfaceAlt text-inkMuted ring-1 ring-white/[0.06]">
+          <div className="mt-4 flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-canvas/50 px-6 py-12 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surfaceAlt text-inkMuted ring-1 ring-border">
               <ShieldAlert className="h-6 w-6" aria-hidden="true" />
             </div>
             <p className="mt-4 text-sm font-semibold">No incidents pending review</p>
@@ -177,14 +177,14 @@ export default function DashboardPage() {
             <div className="mt-5 flex flex-wrap justify-center gap-2.5">
               <Link
                 href="/live"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ok px-4 text-xs font-semibold text-canvas transition-opacity hover:opacity-90"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ok px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90"
               >
                 <Video className="h-3.5 w-3.5" aria-hidden="true" />
                 Start Live Camera
               </Link>
               <Link
                 href="/demo"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-surfaceAlt px-4 text-xs font-medium transition-colors hover:bg-white/[0.08]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-4 text-xs font-medium text-ink transition-colors hover:bg-surfaceAlt"
               >
                 <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
                 Inspect Demo Incident
@@ -201,9 +201,9 @@ export default function DashboardPage() {
               <Link
                 key={href}
                 href={href}
-                className="group flex items-center gap-3.5 rounded-lg border border-white/[0.06] bg-canvas/45 p-3.5 transition-all hover:border-accent/40 hover:bg-surfaceAlt/80"
+                className="group flex items-center gap-3.5 rounded-lg border border-border bg-canvas/60 p-3.5 transition-all hover:border-accent/50 hover:bg-surfaceAlt"
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surfaceAlt text-accent ring-1 ring-white/[0.06] transition-colors group-hover:bg-accent/15">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surfaceAlt text-accent ring-1 ring-border transition-colors group-hover:bg-accent/15">
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div className="min-w-0 flex-1">

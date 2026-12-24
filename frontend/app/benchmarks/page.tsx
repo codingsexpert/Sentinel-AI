@@ -37,7 +37,7 @@ export default function BenchmarksPage() {
           </h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[700px] text-left text-xs">
-              <thead className="border-b border-white/[0.07] text-inkMuted">
+              <thead className="border-b border-border text-inkMuted">
                 <tr>
                   <th className="py-2.5 pr-4 font-medium">Configuration</th>
                   <th className="py-2.5 pr-4 font-medium">Precision</th>
@@ -48,7 +48,7 @@ export default function BenchmarksPage() {
                   <th className="py-2.5 font-medium">Motion Skip %</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.05] font-mono tabular-nums">
+              <tbody className="divide-y divide-border/70 font-mono tabular-nums">
                 {cvReport.results.map((r) => (
                   <tr key={r.config} className="hover:bg-surfaceAlt/40">
                     <td className="py-3.5 pr-4 font-sans font-medium text-ink">
@@ -98,7 +98,7 @@ export default function BenchmarksPage() {
             <h2 className="text-sm font-semibold">2. Hybrid Policy Retrieval</h2>
             <div className="mt-4 flex-1 overflow-x-auto">
               <table className="w-full min-w-[360px] text-left text-xs">
-                <thead className="border-b border-white/[0.07] text-inkMuted">
+                <thead className="border-b border-border text-inkMuted">
                   <tr>
                     <th className="py-2 pr-3 font-medium">Mode</th>
                     <th className="py-2 pr-3 font-medium">Recall@3</th>
@@ -106,7 +106,7 @@ export default function BenchmarksPage() {
                     <th className="py-2 font-medium">Cross-Org Leaks</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.05] font-mono tabular-nums">
+                <tbody className="divide-y divide-border/70 font-mono tabular-nums">
                   {ragReport.results.map((r) => (
                     <tr key={r.mode} className="hover:bg-surfaceAlt/40">
                       <td className="py-3 pr-3 font-sans font-medium text-ink">
@@ -149,13 +149,13 @@ export default function BenchmarksPage() {
                   />
                 </div>
               </div>
-              <div className="rounded-lg border border-white/[0.06] bg-canvas p-3.5">
+              <div className="rounded-lg border border-border bg-canvas p-3.5">
                 <dt className="text-inkMuted">Verified Grounded Rate</dt>
                 <dd className="mt-1.5 font-mono text-xl font-semibold tabular-nums">
                   {(vlmReport.sentinelai_verified_rate * 100).toFixed(1)}%
                 </dd>
               </div>
-              <div className="rounded-lg border border-white/[0.06] bg-canvas p-3.5">
+              <div className="rounded-lg border border-border bg-canvas p-3.5">
                 <dt className="text-inkMuted">Bounded Retries Used</dt>
                 <dd className="mt-1.5 font-mono text-xl font-semibold tabular-nums">
                   {vlmReport.total_retries_triggered}

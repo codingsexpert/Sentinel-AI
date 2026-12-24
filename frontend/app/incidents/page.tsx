@@ -72,7 +72,7 @@ export default function IncidentsPage() {
         </p>
         <Link
           href="/demo"
-          className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-surfaceAlt px-4 text-xs font-medium transition-colors hover:bg-white/[0.08]"
+          className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surfaceAlt px-4 text-xs font-medium transition-colors hover:bg-border/50"
         >
           <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
           Open Demo Incident

@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -9,20 +10,20 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        canvas: "#0B0D10",
-        surface: "#12161B",
-        surfaceAlt: "#181D24",
-        border: "#252C36",
-        ink: "#EEF1F5",
-        inkMuted: "#98A2B3",
-        accent: "#3B82F6",
+        canvas: "rgb(var(--c-canvas) / <alpha-value>)",
+        surface: "rgb(var(--c-surface) / <alpha-value>)",
+        surfaceAlt: "rgb(var(--c-surface-alt) / <alpha-value>)",
+        border: "rgb(var(--c-border) / <alpha-value>)",
+        ink: "rgb(var(--c-ink) / <alpha-value>)",
+        inkMuted: "rgb(var(--c-ink-muted) / <alpha-value>)",
+        accent: "rgb(var(--c-accent) / <alpha-value>)",
         severity: {
-          low: "#38BDF8",
-          medium: "#F59E0B",
-          high: "#F97316",
-          critical: "#EF4444",
+          low: "rgb(var(--c-sev-low) / <alpha-value>)",
+          medium: "rgb(var(--c-sev-medium) / <alpha-value>)",
+          high: "rgb(var(--c-sev-high) / <alpha-value>)",
+          critical: "rgb(var(--c-sev-critical) / <alpha-value>)",
         },
-        ok: "#22C55E",
+        ok: "rgb(var(--c-ok) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],

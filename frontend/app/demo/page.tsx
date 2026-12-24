@@ -115,7 +115,7 @@ export default function DemoPage() {
                   key={m.id}
                   type="button"
                   onClick={() => setSeekMs(m.timeMs)}
-                  className="rounded-md border border-accent/35 bg-accent/10 px-2.5 py-1 text-[11px] font-medium text-blue-300 transition-colors hover:bg-accent/20"
+                  className="rounded-md border border-accent/35 bg-accent/10 px-2.5 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/20"
                 >
                   Jump to {m.label}
                 </button>
@@ -174,8 +174,8 @@ export default function DemoPage() {
                 onClick={() => handleDecision("confirmed")}
                 className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-opacity ${
                   decision === "confirmed"
-                    ? "bg-ok text-canvas ring-2 ring-ok/40"
-                    : "bg-ok/90 text-canvas hover:opacity-90"
+                    ? "bg-ok text-white ring-2 ring-ok/40"
+                    : "bg-ok/90 text-white hover:opacity-90"
                 }`}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -202,7 +202,7 @@ export default function DemoPage() {
             </h3>
             <ul className="mt-2.5 space-y-2 font-mono text-[11px] text-inkMuted">
               {audit.map((entry, idx) => (
-                <li key={idx} className="rounded-md border border-border/60 bg-canvas px-2.5 py-2 leading-relaxed">
+                <li key={idx} className="rounded-md border border-border bg-canvas px-2.5 py-2 leading-relaxed">
                   {entry}
                 </li>
               ))}
