@@ -38,6 +38,7 @@ def make_token(
 def test_context():
     repo = InMemoryFoundationRepository()
     settings = Settings(
+        _env_file=None,
         app_env="test",
         supabase_jwt_secret=TEST_SECRET,
         cors_origins="http://localhost:3000",
@@ -161,6 +162,11 @@ def test_cross_org_isolation_and_role_enforcement(test_context):
 
 
 def test_runtime_config_fails_fast_in_production():
-    settings = Settings(app_env="production", supabase_url="", supabase_service_role_key="")
+    settings = Settings(
+        _env_file=None,
+        app_env="production",
+        supabase_url="",
+        supabase_service_role_key="",
+    )
     with pytest.raises(RuntimeError, match="SUPABASE_URL"):
         settings.validate_for_runtime()

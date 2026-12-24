@@ -39,6 +39,7 @@ def env():
     f_repo = InMemoryFoundationRepository()
     o_repo = InMemoryOperationsRepository()
     cfg = Settings(
+        _env_file=None,
         app_env="test",
         supabase_jwt_secret=TEST_SECRET,
         max_upload_mb=10,

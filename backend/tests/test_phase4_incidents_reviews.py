@@ -39,7 +39,7 @@ def env():
     f_repo = InMemoryFoundationRepository()
     o_repo = InMemoryOperationsRepository()
     i_repo = InMemoryIncidentsRepository()
-    cfg = Settings(app_env="test", supabase_jwt_secret=TEST_SECRET)
+    cfg = Settings(_env_file=None, app_env="test", supabase_jwt_secret=TEST_SECRET)
     app = create_app(
         settings=cfg,
         foundation_repo=f_repo,
