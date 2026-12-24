@@ -1,0 +1,32 @@
+{
+  "eval_type": "cv_rules",
+  "dataset_version": "synthetic-v1",
+  "results": [
+    {
+      "config": "baseline_center_no_gate_no_dwell",
+      "is_synthetic": true,
+      "tp": 1,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.3333,
+      "recall": 1.0,
+      "f1": 0.5,
+      "total_frames": 56,
+      "cv_inferred_frames": 56,
+      "motion_skip_rate_pct": 0.0
+    },
+    {
+      "config": "sentinelai_cascade_footpoint_dwell_cooldown",
+      "is_synthetic": true,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "total_frames": 56,
+      "cv_inferred_frames": 29,
+      "motion_skip_rate_pct": 48.21
+    }
+  ]
+}

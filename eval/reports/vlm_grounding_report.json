@@ -1,0 +1,11 @@
+{
+  "eval_type": "vlm_grounding",
+  "dataset_version": "synthetic-v1",
+  "is_synthetic": true,
+  "cases": 3,
+  "baseline_single_pass_grounded_rate": 0.3333,
+  "baseline_unsupported_leak_rate": 0.6667,
+  "sentinelai_verified_rate": 0.6667,
+  "sentinelai_unsupported_leak_rate": 0.0,
+  "total_retries_triggered": 3
+}

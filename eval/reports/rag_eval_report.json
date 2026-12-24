@@ -1,0 +1,30 @@
+{
+  "eval_type": "rag",
+  "dataset_version": "synthetic-v1",
+  "results": [
+    {
+      "mode": "vector",
+      "is_synthetic": true,
+      "queries": 6,
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "cross_org_leakage_count": 0
+    },
+    {
+      "mode": "fts",
+      "is_synthetic": true,
+      "queries": 6,
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "cross_org_leakage_count": 0
+    },
+    {
+      "mode": "hybrid",
+      "is_synthetic": true,
+      "queries": 6,
+      "recall_at_3": 1.0,
+      "mrr": 1.0,
+      "cross_org_leakage_count": 0
+    }
+  ]
+}
