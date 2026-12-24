@@ -1,0 +1,154 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+
+from app.agents.prompt_guard import scan_prompt_injection
+from app.core.config import Settings, get_settings
+from app.rag.gemini_embeddings import embed_text_gemini, rerank_policy_chunks_gemini
+
+router = APIRouter(prefix="/policies", tags=["hybrid rag live"])
+
+
+class LiveHybridSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=400)
+    organization_id: UUID | None = None
+    top_k: int = Field(default=3, ge=1, le=10)
+    use_reranker: bool = True
+
+
+class LiveHybridSearchResult(BaseModel):
+    chunk_id: str
+    policy_id: str
+    policy_title: str
+    policy_code: str
+    content: str
+    vector_rank: int | None = None
+    fts_rank: int | None = None
+    rrf_score: float
+    rerank_position: int | None = None
+    prompt_injection_flagged: bool = False
+
+
+class LiveHybridSearchResponse(BaseModel):
+    source: str
+    embedding_model: str
+    reranker_used: bool
+    query_injection_safe: bool
+    matched_injection_rules: list[str]
+    results: list[LiveHybridSearchResult]
+
+
+def _supabase_headers(settings: Settings) -> dict[str, str]:
+    headers = {
+        "apikey": settings.supabase_service_role_key,
+        "Content-Type": "application/json",
+    }
+    if not settings.supabase_service_role_key.startswith("sb_secret_"):
+        headers["Authorization"] = f"Bearer {settings.supabase_service_role_key}"
+    return headers
+
+
+@router.post("/hybrid-search", response_model=LiveHybridSearchResponse)
+async def live_hybrid_policy_search(
+    payload: LiveHybridSearchRequest,
+    settings: Settings = Depends(get_settings),
+) -> LiveHybridSearchResponse:
+    """2-stage live Hybrid RAG: Gemini 768-dim embedding -> Supabase RRF -> Flash-Lite rerank."""
+    guard = scan_prompt_injection(payload.query)
+    if not settings.supabase_configured or not settings.embedding_api_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase or Gemini embedding credentials are not configured.",
+        )
+
+    headers = _supabase_headers(settings)
+    base_rest = f"{settings.supabase_url.rstrip('/')}/rest/v1"
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        org_id = str(payload.organization_id) if payload.organization_id else None
+        if not org_id:
+            # Resolve default demo org if caller didn't specify one
+            org_res = await client.get(
+                f"{base_rest}/organizations",
+                headers=headers,
+                params={"is_demo": "eq.true", "select": "id", "limit": "1"},
+            )
+            rows = org_res.json() if org_res.status_code == 200 else []
+            if not rows:
+                return LiveHybridSearchResponse(
+                    source="supabase_hybrid_rpc",
+                    embedding_model=settings.embedding_model or "gemini-embedding-001",
+                    reranker_used=False,
+                    query_injection_safe=guard.is_safe,
+                    matched_injection_rules=guard.matched_rules,
+                    results=[],
+                )
+            org_id = rows[0]["id"]
+
+        embed_model = settings.embedding_model or "gemini-embedding-001"
+        query_vec = await embed_text_gemini(
+            text=guard.sanitized_text,
+            api_key=settings.embedding_api_key,
+            model_name=embed_model,
+            dimensions=768,
+        )
+
+        rpc_res = await client.post(
+            f"{base_rest}/rpc/match_policy_chunks_hybrid",
+            headers=headers,
+            json={
+                "target_org_id": org_id,
+                "query_text": guard.sanitized_text,
+                "query_embedding": query_vec,
+                "match_count": max(payload.top_k * 3, 6) if payload.use_reranker else payload.top_k,
+                "rrf_k": 60,
+            },
+        )
+        if rpc_res.status_code >= 400:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Supabase hybrid RPC failed ({rpc_res.status_code}).",
+            )
+        candidates = rpc_res.json() or []
+
+    reranked = candidates[: payload.top_k]
+    reranker_used = False
+    if payload.use_reranker and len(candidates) > 1 and settings.vlm_api_key:
+        reranked = await rerank_policy_chunks_gemini(
+            query=guard.sanitized_text,
+            candidates=candidates,
+            api_key=settings.vlm_api_key,
+            top_k=payload.top_k,
+        )
+        reranker_used = True
+
+    output: list[LiveHybridSearchResult] = []
+    for row in reranked:
+        doc_guard = scan_prompt_injection(str(row.get("content", "")))
+        output.append(
+            LiveHybridSearchResult(
+                chunk_id=str(row["chunk_id"]),
+                policy_id=str(row["policy_id"]),
+                policy_title=str(row["policy_title"]),
+                policy_code=str(row.get("policy_code", "")),
+                content=doc_guard.sanitized_text,
+                vector_rank=row.get("vector_rank"),
+                fts_rank=row.get("fts_rank"),
+                rrf_score=round(float(row.get("rrf_score", 0.0)), 6),
+                rerank_position=row.get("rerank_position"),
+                prompt_injection_flagged=not doc_guard.is_safe,
+            )
+        )
+
+    return LiveHybridSearchResponse(
+        source="supabase_hybrid_rpc",
+        embedding_model=embed_model,
+        reranker_used=reranker_used,
+        query_injection_safe=guard.is_safe,
+        matched_injection_rules=guard.matched_rules,
+        results=output,
+    )

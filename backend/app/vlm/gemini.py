@@ -8,9 +8,8 @@ from dataclasses import dataclass
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
-PROMPT_VERSION = "v1.1.0-cost-opt-gemini"
+PROMPT_VERSION = "v1.2.0-tiered-temporal"
 
-# Compressed prompts (~35% fewer input tokens while preserving all safety constraints).
 SYSTEM_INSTRUCTIONS = (
     "Visual triage analyst. Describe ONLY visible facts. "
     "No names, demographics, emotion, or criminal intent. "
@@ -18,10 +17,16 @@ SYSTEM_INSTRUCTIONS = (
 )
 
 USER_PROMPT_TEMPLATE = (
-    'Zone "{zone_name}" ({trigger_reason}). Return JSON keys: '
+    'Zone "{zone_name}" ({trigger_reason}). {temporal_hint}Return JSON keys: '
     "summary (1 sentence), visible_objects (string[]), observations (string[]), "
     "uncertainties (string[]), scene_lighting (good|dim|glare|unknown), "
     'recommended_review ("human_review_required").'
+)
+
+TEMPORAL_HINT = (
+    "This is a 3-frame side-by-side temporal storyboard labeled t-2s, t0, t+2s. "
+    "Describe observable movement direction/change across frames (e.g., entering, lingering, "
+    "exiting, or static). "
 )
 
 # Published per-1M-token rates (USD): (input, output)
@@ -32,7 +37,6 @@ MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
     "gemini-flash-latest": (0.30, 2.50),
 }
 
-# Reused HTTP connection pool (avoids repeated TCP/TLS handshakes per snapshot).
 _shared_client: httpx.AsyncClient | None = None
 
 
@@ -40,7 +44,7 @@ def _get_client() -> httpx.AsyncClient:
     global _shared_client
     if _shared_client is None or _shared_client.is_closed:
         _shared_client = httpx.AsyncClient(
-            timeout=20.0,
+            timeout=25.0,
             limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
         )
     return _shared_client
@@ -65,6 +69,8 @@ class LiveGeminiResult:
     output_tokens: int
     latency_ms: float
     estimated_cost_usd: float
+    escalated: bool = False
+    escalation_reason: str | None = None
 
 
 def estimate_gemini_cost(model_name: str, input_tokens: int, output_tokens: int) -> float:
@@ -86,6 +92,15 @@ def parse_live_analysis_json(raw_text: str) -> LiveSnapshotAnalysisSchema:
         raise ValueError(f"Gemini JSON failed schema validation: {exc}") from exc
 
 
+def should_escalate_to_flash(analysis: LiveSnapshotAnalysisSchema) -> str | None:
+    """FinOps routing policy: escalate cheap flash-lite -> flash only when ambiguous."""
+    if analysis.scene_lighting in {"dim", "glare", "unknown"}:
+        return f"lighting={analysis.scene_lighting}"
+    if len(analysis.uncertainties) >= 3:
+        return "high_uncertainty"
+    return None
+
+
 async def analyze_snapshot_with_gemini(
     *,
     image_bytes: bytes,
@@ -94,19 +109,23 @@ async def analyze_snapshot_with_gemini(
     trigger_reason: str,
     api_key: str,
     model_name: str = "gemini-2.5-flash-lite",
+    temporal_mode: bool = False,
 ) -> LiveGeminiResult:
-    """Cost-optimized Gemini multimodal REST call (connection pool + zero thinking tokens)."""
+    """Cost-optimized Gemini multimodal REST call (pooled HTTP + zero thinking tokens)."""
     if not api_key:
         raise RuntimeError("VLM_API_KEY is not configured in backend/.env.")
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-    prompt = USER_PROMPT_TEMPLATE.format(zone_name=zone_name, trigger_reason=trigger_reason)
+    prompt = USER_PROMPT_TEMPLATE.format(
+        zone_name=zone_name,
+        trigger_reason=trigger_reason,
+        temporal_hint=TEMPORAL_HINT if temporal_mode else "",
+    )
     gen_config: dict = {
         "temperature": 0.1,
         "responseMimeType": "application/json",
-        "maxOutputTokens": 320,
+        "maxOutputTokens": 340,
     }
-    # Disable expensive thinking tokens for fast structured JSON triage.
     if "2.5-flash" in model_name:
         gen_config["thinkingConfig"] = {"thinkingBudget": 0}
 
@@ -158,4 +177,61 @@ async def analyze_snapshot_with_gemini(
         output_tokens=out_tok,
         latency_ms=latency_ms,
         estimated_cost_usd=estimate_gemini_cost(model_name, in_tok, out_tok),
+    )
+
+
+async def analyze_snapshot_tiered(
+    *,
+    image_bytes: bytes,
+    mime_type: str,
+    zone_name: str,
+    trigger_reason: str,
+    api_key: str,
+    primary_model: str = "gemini-2.5-flash-lite",
+    escalation_model: str = "gemini-2.5-flash",
+    temporal_mode: bool = False,
+    allow_escalation: bool = True,
+) -> LiveGeminiResult:
+    """Run cheap flash-lite first; escalate to flash only on dim/glare/ambiguous scenes."""
+    first = await analyze_snapshot_with_gemini(
+        image_bytes=image_bytes,
+        mime_type=mime_type,
+        zone_name=zone_name,
+        trigger_reason=trigger_reason,
+        api_key=api_key,
+        model_name=primary_model,
+        temporal_mode=temporal_mode,
+    )
+    if not allow_escalation or primary_model == escalation_model:
+        return first
+
+    reason = should_escalate_to_flash(first.analysis)
+    if reason is None:
+        return first
+
+    try:
+        second = await analyze_snapshot_with_gemini(
+            image_bytes=image_bytes,
+            mime_type=mime_type,
+            zone_name=zone_name,
+            trigger_reason=f"{trigger_reason} [escalated:{reason}]",
+            api_key=api_key,
+            model_name=escalation_model,
+            temporal_mode=temporal_mode,
+        )
+    except Exception:
+        # Graceful degradation: return primary flash-lite answer if escalation fails
+        return first
+
+    return LiveGeminiResult(
+        provider=second.provider,
+        model_name=second.model_name,
+        prompt_version=second.prompt_version,
+        analysis=second.analysis,
+        input_tokens=first.input_tokens + second.input_tokens,
+        output_tokens=first.output_tokens + second.output_tokens,
+        latency_ms=round(first.latency_ms + second.latency_ms, 2),
+        estimated_cost_usd=round(first.estimated_cost_usd + second.estimated_cost_usd, 6),
+        escalated=True,
+        escalation_reason=reason,
     )

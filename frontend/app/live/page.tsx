@@ -25,6 +25,10 @@ interface GeminiAnalysis {
   model_name: string;
   safety_checked: boolean;
   cache_hit?: boolean;
+  cache_hit_kind?: "exact" | "perceptual" | null;
+  escalated?: boolean;
+  escalation_reason?: string | null;
+  langfuse_trace_id?: string | null;
   input_tokens: number;
   output_tokens: number;
   latency_ms: number;
@@ -41,6 +45,10 @@ interface GeminiAnalysis {
 interface CostStats {
   calls: number;
   cache_hits: number;
+  exact_cache_hits?: number;
+  perceptual_cache_hits?: number;
+  escalations_to_flash?: number;
+  langfuse_configured?: boolean;
   total_cost_usd: number;
   saved_cost_usd: number;
   daily_budget_usd: number;
@@ -69,6 +77,8 @@ export default function LiveCameraPage() {
   const streamRef = useRef<MediaStream | null>(null);
   const prevGrayRef = useRef<Uint8ClampedArray | null>(null);
   const grayBufRef = useRef<Uint8ClampedArray | null>(null);
+  const frameRingRef = useRef<string[]>([]);
+  const tickCountRef = useRef(0);
   const dwellStartRef = useRef<number | null>(null);
   const lastTriggerRef = useRef<number>(0);
 
@@ -182,21 +192,85 @@ export default function LiveCameraPage() {
     return canvas.toDataURL("image/jpeg", 0.68);
   }, [zone]);
 
-  const analyzeIncidentWithGemini = useCallback(async (incidentId: string, dataUrl: string, reason: string) => {
-    setIncidents((prev) =>
-      prev.map((i) => (i.id === incidentId ? { ...i, aiLoading: true, aiError: undefined } : i))
-    );
+  // Stitch rolling 3-frame temporal storyboard (t-2s | t0 | t+2s) into 1 composite JPEG
+  const captureTemporalStoryboard = useCallback(async (): Promise<{
+    dataUrl: string;
+    temporalMode: boolean;
+  } | null> => {
+    const latest = captureSnapshotDataUrl();
+    if (!latest) return null;
+    const ring = frameRingRef.current;
+    if (ring.length < 2) return { dataUrl: latest, temporalMode: false };
+
+    const sources = [ring[0], ring[Math.floor(ring.length / 2)], latest];
+    const labels = ["t-2s", "t0", "t+2s"];
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/live/analyze-snapshot`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          image_base64: dataUrl,
-          mime_type: "image/jpeg",
-          zone_name: "Mac Camera Restricted Zone",
-          trigger_reason: reason,
-        }),
+      const imgs = await Promise.all(
+        sources.map(
+          (src) =>
+            new Promise<HTMLImageElement>((resolve, reject) => {
+              const im = new Image();
+              im.onload = () => resolve(im);
+              im.onerror = reject;
+              im.src = src;
+            })
+        )
+      );
+      const tileW = 256;
+      const tileH = 144;
+      const grid = document.createElement("canvas");
+      grid.width = tileW * 3;
+      grid.height = tileH;
+      const ctx = grid.getContext("2d");
+      if (!ctx) return { dataUrl: latest, temporalMode: false };
+      imgs.forEach((im, idx) => {
+        ctx.drawImage(im, idx * tileW, 0, tileW, tileH);
+        ctx.fillStyle = "rgba(11,13,16,0.82)";
+        ctx.fillRect(idx * tileW + 6, 6, 46, 18);
+        ctx.fillStyle = "#EEF1F5";
+        ctx.font = "bold 10px monospace";
+        ctx.fillText(labels[idx], idx * tileW + 12, 18);
       });
+      return { dataUrl: grid.toDataURL("image/jpeg", 0.68), temporalMode: true };
+    } catch {
+      return { dataUrl: latest, temporalMode: false };
+    }
+  }, [captureSnapshotDataUrl]);
+
+  const sendFeedbackToLangfuse = useCallback(
+    async (traceId: string | null | undefined, decision: "confirmed" | "dismissed") => {
+      if (!traceId) return;
+      try {
+        await fetch(`${API_BASE_URL}/api/v1/live/feedback`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ trace_id: traceId, decision }),
+        });
+      } catch {
+        // non-blocking
+      }
+    },
+    []
+  );
+
+  const analyzeIncidentWithGemini = useCallback(
+    async (incidentId: string, dataUrl: string, reason: string, temporalMode = false) => {
+      setIncidents((prev) =>
+        prev.map((i) => (i.id === incidentId ? { ...i, aiLoading: true, aiError: undefined } : i))
+      );
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/v1/live/analyze-snapshot`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            image_base64: dataUrl,
+            mime_type: "image/jpeg",
+            zone_name: "Mac Camera Restricted Zone",
+            trigger_reason: reason,
+            temporal_mode: temporalMode,
+            allow_escalation: true,
+          }),
+        });
       const body = await response.json();
       if (!response.ok) {
         throw new Error(body?.detail || `HTTP ${response.status}`);
@@ -280,6 +354,15 @@ export default function LiveCameraPage() {
       const roundedDiff = Number(meanDiff.toFixed(1));
       setLastMotionScore((curr) => (curr === roundedDiff ? curr : roundedDiff));
 
+      // Keep lightweight rolling ring buffer of recent frames (~2s apart) for 3-frame storyboards
+      tickCountRef.current += 1;
+      if (tickCountRef.current % 3 === 0) {
+        const f = captureSnapshotDataUrl();
+        if (f) {
+          frameRingRef.current = [...frameRingRef.current, f].slice(-3);
+        }
+      }
+
       const now = Date.now();
       if (meanDiff >= motionThreshold) {
         setMotionPassedFrames((n) => n + 1);
@@ -314,9 +397,9 @@ export default function LiveCameraPage() {
     return () => window.clearInterval(interval);
   }, [active, zone, motionThreshold, minDwellSec, cooldownSec, captureSnapshotDataUrl]);
 
-  function handleManualCapture() {
-    const snap = captureSnapshotDataUrl();
-    if (!snap) return;
+  async function handleManualCapture() {
+    const built = await captureTemporalStoryboard();
+    if (!built) return;
     const now = Date.now();
     const incId = `manual-${now}`;
     const item: LiveIncident = {
@@ -324,12 +407,14 @@ export default function LiveCameraPage() {
       capturedAt: new Date().toLocaleTimeString(),
       motionScore: lastMotionScore,
       dwellSeconds: 0,
-      snapshotDataUrl: snap,
-      triggerReason: "manual_snapshot_capture",
+      snapshotDataUrl: built.dataUrl,
+      triggerReason: built.temporalMode
+        ? "3_frame_temporal_storyboard"
+        : "manual_snapshot_capture",
       reviewStatus: "needs_review",
     };
     setIncidents((prev) => [item, ...prev].slice(0, 12));
-    void analyzeIncidentWithGemini(incId, snap, item.triggerReason);
+    void analyzeIncidentWithGemini(incId, built.dataUrl, item.triggerReason, built.temporalMode);
   }
 
   const skippedFrames = Math.max(0, sampledFrames - motionPassedFrames);
@@ -482,7 +567,10 @@ export default function LiveCameraPage() {
                               {inc.aiResult.model_name} · {inc.aiResult.latency_ms}ms ·{" "}
                               {inc.aiResult.input_tokens}+{inc.aiResult.output_tokens} tok · $
                               {inc.aiResult.estimated_cost_usd.toFixed(6)}
-                              {inc.aiResult.cache_hit ? " · CACHE HIT ($0)" : ""}
+                              {inc.aiResult.cache_hit
+                                ? ` · ${inc.aiResult.cache_hit_kind === "perceptual" ? "dHash" : "EXACT"} HIT ($0)`
+                                : ""}
+                              {inc.aiResult.escalated ? " · ESCALATED" : ""}
                             </span>
                             <span>
                               {inc.aiResult.safety_checked ? "Safety Checked" : "Redacted"}
@@ -530,13 +618,14 @@ export default function LiveCameraPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
                             setIncidents((prev) =>
                               prev.map((x) =>
                                 x.id === inc.id ? { ...x, reviewStatus: "confirmed" } : x
                               )
-                            )
-                          }
+                            );
+                            void sendFeedbackToLangfuse(inc.aiResult?.langfuse_trace_id, "confirmed");
+                          }}
                           className="inline-flex items-center gap-1 rounded border border-ok/40 bg-ok/10 px-2.5 py-1 text-ok"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
@@ -544,13 +633,14 @@ export default function LiveCameraPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
                             setIncidents((prev) =>
                               prev.map((x) =>
                                 x.id === inc.id ? { ...x, reviewStatus: "dismissed" } : x
                               )
-                            )
-                          }
+                            );
+                            void sendFeedbackToLangfuse(inc.aiResult?.langfuse_trace_id, "dismissed");
+                          }}
                           className="inline-flex items-center gap-1 rounded border border-severity-critical/40 bg-severity-critical/10 px-2.5 py-1 text-severity-critical"
                         >
                           <XCircle className="h-3.5 w-3.5" />
@@ -601,6 +691,18 @@ export default function LiveCameraPage() {
                   <span>Cache Hits (Saved)</span>
                   <span className="text-ok">
                     {costStats.cache_hits} (${costStats.saved_cost_usd.toFixed(4)})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>dHash / Escalations</span>
+                  <span className="text-ink">
+                    {costStats.perceptual_cache_hits ?? 0} / {costStats.escalations_to_flash ?? 0}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Langfuse Tracing</span>
+                  <span className={costStats.langfuse_configured ? "text-ok" : "text-inkMuted"}>
+                    {costStats.langfuse_configured ? "Active" : "Off"}
                   </span>
                 </div>
               </div>

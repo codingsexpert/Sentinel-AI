@@ -57,7 +57,7 @@ def test_live_snapshot_calls_gemini_adapter_and_enforces_safety_filter(monkeypat
             estimated_cost_usd=0.000318,
         )
 
-    monkeypatch.setattr(live_route, "analyze_snapshot_with_gemini", fake_gemini)
+    monkeypatch.setattr(live_route, "analyze_snapshot_tiered", fake_gemini)
     cfg = Settings(
         _env_file=None,
         app_env="test",

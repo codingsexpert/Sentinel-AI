@@ -43,7 +43,7 @@ def test_cache_dedupe_saves_vlm_call_and_budget_guard_blocks_over_limit(monkeypa
         )
 
     # Fresh isolated cache + tight budget ($0.0004 < single call $0.0005)
-    monkeypatch.setattr(live_route, "analyze_snapshot_with_gemini", fake_gemini)
+    monkeypatch.setattr(live_route, "analyze_snapshot_tiered", fake_gemini)
     monkeypatch.setattr(
         live_route, "_response_cache", VlmResponseCache(max_entries=8, ttl_seconds=60)
     )

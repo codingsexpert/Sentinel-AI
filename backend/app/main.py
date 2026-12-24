@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import cameras, foundation, health, incidents, live, videos
+from app.api.routes import cameras, foundation, health, incidents, live, policies_live, videos
 from app.core.auth import close_auth_client
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, correlation_id_ctx, get_logger
@@ -20,6 +20,8 @@ from app.db.repository import (
     InMemoryFoundationRepository,
     SupabaseFoundationRepository,
 )
+from app.observability.langfuse_client import close_langfuse_client
+from app.rag.gemini_embeddings import close_embedding_client
 
 logger = get_logger(__name__)
 
@@ -54,6 +56,8 @@ def create_app(
         yield
         # Cleanly release pooled HTTP connections on shutdown
         await close_auth_client()
+        await close_langfuse_client()
+        await close_embedding_client()
         if hasattr(app.state.foundation_repo, "aclose"):
             await app.state.foundation_repo.aclose()
 
@@ -117,6 +121,7 @@ def create_app(
     app.include_router(videos.router, prefix=cfg.api_prefix)
     app.include_router(incidents.router, prefix=cfg.api_prefix)
     app.include_router(live.router, prefix=cfg.api_prefix)
+    app.include_router(policies_live.router, prefix=cfg.api_prefix)
 
     return app
 
