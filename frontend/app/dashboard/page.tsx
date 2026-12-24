@@ -35,7 +35,7 @@ export default function DashboardPage() {
           <ul className="mt-3 space-y-2 text-xs text-inkMuted">
             <li className="text-ok">✓ Phase 0 — Repo scaffold, ADRs, env templates</li>
             <li className="text-ok">✓ Phase 1 — Auth, 2-role org model, RLS migration, app shell</li>
-            <li>○ Phase 2 — Cameras, secure upload, job tracking, Zone/Tripwire Drawer</li>
+            <li className="text-ok">✓ Phase 2 — Cameras, secure upload, job tracking, Zone/Tripwire Drawer</li>
             <li>○ Phase 3 — 3-stage CV pipeline (Motion Gate + ONNX YOLO + ByteTrack)</li>
             <li>○ Phase 4 — Timeline scrubber, cost funnel card, review flow & /demo</li>
             <li>○ Phase 5 — Hybrid RAG (pgvector + tsvector + RRF) & VLM adapter</li>

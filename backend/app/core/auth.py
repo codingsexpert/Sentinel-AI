@@ -134,6 +134,11 @@ def get_foundation_repo(request: Request):
     return request.app.state.foundation_repo
 
 
+def get_operations_repo(request: Request):
+    """Retrieve the configured OperationsRepository from app.state."""
+    return request.app.state.operations_repo
+
+
 async def require_org_membership(
     organization_id: UUID,
     allowed_roles: tuple[OrgRole, ...],

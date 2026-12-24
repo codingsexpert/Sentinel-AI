@@ -8,9 +8,10 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import foundation, health
+from app.api.routes import cameras, foundation, health, videos
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, correlation_id_ctx, get_logger
+from app.db.operations_repo import InMemoryOperationsRepository, OperationsRepository
 from app.db.repository import (
     FoundationRepository,
     InMemoryFoundationRepository,
@@ -23,6 +24,7 @@ logger = get_logger(__name__)
 def create_app(
     settings: Settings | None = None,
     foundation_repo: FoundationRepository | None = None,
+    operations_repo: OperationsRepository | None = None,
 ) -> FastAPI:
     cfg = settings or get_settings()
     configure_logging(cfg.log_level)
@@ -39,6 +41,9 @@ def create_app(
                 "Supabase not configured; running with in-memory repository (dev/test only)."
             )
             app.state.foundation_repo = InMemoryFoundationRepository()
+        app.state.operations_repo = (
+            operations_repo if operations_repo is not None else InMemoryOperationsRepository()
+        )
         yield
 
     app = FastAPI(
@@ -96,6 +101,8 @@ def create_app(
 
     app.include_router(health.router, prefix=cfg.api_prefix)
     app.include_router(foundation.router, prefix=cfg.api_prefix)
+    app.include_router(cameras.router, prefix=cfg.api_prefix)
+    app.include_router(videos.router, prefix=cfg.api_prefix)
 
     return app
 
