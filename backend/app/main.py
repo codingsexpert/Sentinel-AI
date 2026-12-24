@@ -8,9 +8,10 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import cameras, foundation, health, videos
+from app.api.routes import cameras, foundation, health, incidents, videos
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, correlation_id_ctx, get_logger
+from app.db.incidents_repo import IncidentsRepository, InMemoryIncidentsRepository
 from app.db.operations_repo import InMemoryOperationsRepository, OperationsRepository
 from app.db.repository import (
     FoundationRepository,
@@ -25,6 +26,7 @@ def create_app(
     settings: Settings | None = None,
     foundation_repo: FoundationRepository | None = None,
     operations_repo: OperationsRepository | None = None,
+    incidents_repo: IncidentsRepository | None = None,
 ) -> FastAPI:
     cfg = settings or get_settings()
     configure_logging(cfg.log_level)
@@ -43,6 +45,9 @@ def create_app(
             app.state.foundation_repo = InMemoryFoundationRepository()
         app.state.operations_repo = (
             operations_repo if operations_repo is not None else InMemoryOperationsRepository()
+        )
+        app.state.incidents_repo = (
+            incidents_repo if incidents_repo is not None else InMemoryIncidentsRepository()
         )
         yield
 
@@ -103,6 +108,7 @@ def create_app(
     app.include_router(foundation.router, prefix=cfg.api_prefix)
     app.include_router(cameras.router, prefix=cfg.api_prefix)
     app.include_router(videos.router, prefix=cfg.api_prefix)
+    app.include_router(incidents.router, prefix=cfg.api_prefix)
 
     return app
 
