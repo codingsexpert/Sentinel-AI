@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { XCircle, Loader2 } from "lucide-react";
 import { fetchApi, type HealthResponse } from "@/lib/api/client";
 
 export function BackendStatusBadge() {
@@ -49,9 +49,12 @@ export function BackendStatusBadge() {
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-ok/30 bg-ok/10 px-2.5 py-1 font-mono text-xs text-ok">
-      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-      API OK · {state.data.vision_provider}
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border border-ok/25 bg-ok/10 px-2.5 py-1 text-xs font-medium text-ok"
+      title={`VLM: ${state.data.vlm_provider} · Vision: ${state.data.vision_provider}`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" />
+      System Online
     </span>
   );
 }

@@ -92,7 +92,7 @@ export default function DemoPage() {
             isDemo
           />
 
-          <div className="rounded-lg border border-border bg-surface p-5">
+          <div className="card-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold">
                 <FileText className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -140,7 +140,7 @@ export default function DemoPage() {
         <aside className="space-y-4">
           <PipelineFunnelCard metrics={DEMO_FUNNEL} />
 
-          <div className="rounded-lg border border-border bg-surface p-4">
+          <div className="card-surface p-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
                 Human Review
@@ -158,7 +158,7 @@ export default function DemoPage() {
                 id="dismiss-reason"
                 value={dismissReason}
                 onChange={(e) => setDismissReason(e.target.value)}
-                className="mt-1 w-full rounded-md border border-border bg-canvas px-2.5 py-1.5 text-xs outline-none focus:border-accent"
+                className="ui-select mt-1 w-full"
               >
                 {DISMISS_REASONS.map((r) => (
                   <option key={r.value} value={r.value}>
@@ -196,7 +196,7 @@ export default function DemoPage() {
             </div>
           </div>
 
-          <div className="rounded-lg border border-border bg-surface p-4">
+          <div className="card-surface p-4">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
               Audit Trail
             </h3>

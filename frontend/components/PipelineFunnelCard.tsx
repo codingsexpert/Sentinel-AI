@@ -59,7 +59,7 @@ export function PipelineFunnelCard({ metrics }: { metrics: FunnelMetrics }) {
   ];
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-4">
+    <div className="card-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
           Cascade Efficiency

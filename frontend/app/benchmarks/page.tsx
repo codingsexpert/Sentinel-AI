@@ -21,7 +21,7 @@ export default function BenchmarksPage() {
       title="Evaluation Benchmarks"
       subtitle="Controlled comparison across detection rules, policy retrieval, and grounding checks"
     >
-      <div className="mb-5 flex items-start gap-2.5 rounded-lg border border-severity-medium/40 bg-severity-medium/10 px-4 py-3 text-xs text-severity-medium">
+      <div className="mb-5 flex items-start gap-2.5 rounded-lg border border-severity-medium/30 bg-severity-medium/10 px-4 py-3 text-xs text-severity-medium">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <span>
           <strong>Synthetic Regression Dataset:</strong> Results below were measured on a
@@ -30,38 +30,62 @@ export default function BenchmarksPage() {
       </div>
 
       <div className="space-y-6">
-        <section className="rounded-lg border border-border bg-surface p-5">
+        <section className="card-surface p-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <BarChart3 className="h-4 w-4 text-accent" aria-hidden="true" />
             1. CV Cascade &amp; Rule Accuracy
           </h2>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-xs">
-              <thead className="border-b border-border text-inkMuted">
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[700px] text-left text-xs">
+              <thead className="border-b border-white/[0.07] text-inkMuted">
                 <tr>
-                  <th className="py-2 pr-4 font-medium">Configuration</th>
-                  <th className="py-2 pr-4 font-medium">Precision</th>
-                  <th className="py-2 pr-4 font-medium">Recall</th>
-                  <th className="py-2 pr-4 font-medium">F1 Score</th>
-                  <th className="py-2 pr-4 font-medium">False Positives</th>
-                  <th className="py-2 pr-4 font-medium">Inferred Frames</th>
-                  <th className="py-2 font-medium">Motion Skip %</th>
+                  <th className="py-2.5 pr-4 font-medium">Configuration</th>
+                  <th className="py-2.5 pr-4 font-medium">Precision</th>
+                  <th className="py-2.5 pr-4 font-medium">Recall</th>
+                  <th className="py-2.5 pr-4 font-medium">F1 Score</th>
+                  <th className="py-2.5 pr-4 font-medium">FP</th>
+                  <th className="py-2.5 pr-4 font-medium">Inferred</th>
+                  <th className="py-2.5 font-medium">Motion Skip %</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border font-mono">
+              <tbody className="divide-y divide-white/[0.05] font-mono tabular-nums">
                 {cvReport.results.map((r) => (
                   <tr key={r.config} className="hover:bg-surfaceAlt/40">
-                    <td className="py-3 pr-4 font-sans text-ink">
+                    <td className="py-3.5 pr-4 font-sans font-medium text-ink">
                       {CONFIG_LABELS[r.config] ?? r.config}
                     </td>
-                    <td className="py-3 pr-4">{(r.precision * 100).toFixed(1)}%</td>
-                    <td className="py-3 pr-4">{(r.recall * 100).toFixed(1)}%</td>
-                    <td className="py-3 pr-4 text-ok">{(r.f1 * 100).toFixed(1)}%</td>
-                    <td className="py-3 pr-4">{r.fp}</td>
-                    <td className="py-3 pr-4">
+                    <td className="py-3.5 pr-4">{(r.precision * 100).toFixed(1)}%</td>
+                    <td className="py-3.5 pr-4">{(r.recall * 100).toFixed(1)}%</td>
+                    <td className="py-3.5 pr-4">
+                      <div className="flex items-center gap-2">
+                        <span className={r.f1 >= 0.9 ? "text-ok" : "text-severity-medium"}>
+                          {(r.f1 * 100).toFixed(1)}%
+                        </span>
+                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-surfaceAlt">
+                          <div
+                            className={`h-full rounded-full ${r.f1 >= 0.9 ? "bg-ok" : "bg-severity-medium"}`}
+                            style={{ width: `${Math.round(r.f1 * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3.5 pr-4">{r.fp}</td>
+                    <td className="py-3.5 pr-4">
                       {r.cv_inferred_frames} / {r.total_frames}
                     </td>
-                    <td className="py-3 text-ok">{r.motion_skip_rate_pct}%</td>
+                    <td className="py-3.5">
+                      <div className="flex items-center gap-2">
+                        <span className={r.motion_skip_rate_pct > 0 ? "text-ok" : "text-inkMuted"}>
+                          {r.motion_skip_rate_pct.toFixed(1)}%
+                        </span>
+                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-surfaceAlt">
+                          <div
+                            className="h-full rounded-full bg-accent"
+                            style={{ width: `${Math.round(r.motion_skip_rate_pct)}%` }}
+                          />
+                        </div>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -69,12 +93,12 @@ export default function BenchmarksPage() {
           </div>
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-lg border border-border bg-surface p-5">
+        <div className="grid items-stretch gap-6 lg:grid-cols-2">
+          <section className="card-surface flex flex-col p-5">
             <h2 className="text-sm font-semibold">2. Hybrid Policy Retrieval</h2>
-            <div className="mt-3 overflow-x-auto">
+            <div className="mt-4 flex-1 overflow-x-auto">
               <table className="w-full min-w-[360px] text-left text-xs">
-                <thead className="border-b border-border text-inkMuted">
+                <thead className="border-b border-white/[0.07] text-inkMuted">
                   <tr>
                     <th className="py-2 pr-3 font-medium">Mode</th>
                     <th className="py-2 pr-3 font-medium">Recall@3</th>
@@ -82,10 +106,10 @@ export default function BenchmarksPage() {
                     <th className="py-2 font-medium">Cross-Org Leaks</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border font-mono">
+                <tbody className="divide-y divide-white/[0.05] font-mono tabular-nums">
                   {ragReport.results.map((r) => (
                     <tr key={r.mode} className="hover:bg-surfaceAlt/40">
-                      <td className="py-3 pr-3 font-sans text-ink">
+                      <td className="py-3 pr-3 font-sans font-medium text-ink">
                         {MODE_LABELS[r.mode] ?? r.mode}
                       </td>
                       <td className="py-3 pr-3">{(r.recall_at_3 * 100).toFixed(1)}%</td>
@@ -98,30 +122,42 @@ export default function BenchmarksPage() {
             </div>
           </section>
 
-          <section className="rounded-lg border border-border bg-surface p-5">
+          <section className="card-surface flex flex-col p-5">
             <h2 className="text-sm font-semibold">3. Grounding Verification Guardrails</h2>
-            <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-md border border-border bg-canvas p-3">
+            <dl className="mt-4 grid flex-1 grid-cols-2 gap-3 text-xs">
+              <div className="rounded-lg border border-severity-critical/20 bg-canvas p-3.5">
                 <dt className="text-inkMuted">Baseline Leak Rate</dt>
-                <dd className="mt-1 font-mono text-lg font-semibold text-severity-critical">
+                <dd className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-severity-critical">
                   {(vlmReport.baseline_unsupported_leak_rate * 100).toFixed(1)}%
                 </dd>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surfaceAlt">
+                  <div
+                    className="h-full rounded-full bg-severity-critical"
+                    style={{ width: `${Math.round(vlmReport.baseline_unsupported_leak_rate * 100)}%` }}
+                  />
+                </div>
               </div>
-              <div className="rounded-md border border-border bg-canvas p-3">
+              <div className="rounded-lg border border-ok/20 bg-canvas p-3.5">
                 <dt className="text-inkMuted">SentinelAI Leak Rate</dt>
-                <dd className="mt-1 font-mono text-lg font-semibold text-ok">
+                <dd className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-ok">
                   {(vlmReport.sentinelai_unsupported_leak_rate * 100).toFixed(1)}%
                 </dd>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surfaceAlt">
+                  <div
+                    className="h-full rounded-full bg-ok"
+                    style={{ width: `${Math.round(vlmReport.sentinelai_unsupported_leak_rate * 100)}%` }}
+                  />
+                </div>
               </div>
-              <div className="rounded-md border border-border bg-canvas p-3">
+              <div className="rounded-lg border border-white/[0.06] bg-canvas p-3.5">
                 <dt className="text-inkMuted">Verified Grounded Rate</dt>
-                <dd className="mt-1 font-mono text-lg font-semibold">
+                <dd className="mt-1.5 font-mono text-xl font-semibold tabular-nums">
                   {(vlmReport.sentinelai_verified_rate * 100).toFixed(1)}%
                 </dd>
               </div>
-              <div className="rounded-md border border-border bg-canvas p-3">
+              <div className="rounded-lg border border-white/[0.06] bg-canvas p-3.5">
                 <dt className="text-inkMuted">Bounded Retries Used</dt>
-                <dd className="mt-1 font-mono text-lg font-semibold">
+                <dd className="mt-1.5 font-mono text-xl font-semibold tabular-nums">
                   {vlmReport.total_retries_triggered}
                 </dd>
               </div>

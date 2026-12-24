@@ -24,7 +24,7 @@ export default function IncidentsPage() {
         </Link>
       }
     >
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-3">
+      <div className="card-surface mb-4 flex flex-wrap items-center gap-2 p-3">
         <div className="relative min-w-[220px] flex-1">
           <Search
             className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-inkMuted"
@@ -41,7 +41,7 @@ export default function IncidentsPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-md border border-border bg-canvas px-2.5 py-1.5 text-xs outline-none focus:border-accent"
+          className="ui-select h-9"
           aria-label="Filter by status"
         >
           <option value="all">All Statuses</option>
@@ -52,7 +52,7 @@ export default function IncidentsPage() {
         <select
           value={severityFilter}
           onChange={(e) => setSeverityFilter(e.target.value)}
-          className="rounded-md border border-border bg-canvas px-2.5 py-1.5 text-xs outline-none focus:border-accent"
+          className="ui-select h-9"
           aria-label="Filter by severity"
         >
           <option value="all">All Severities</option>
@@ -63,7 +63,7 @@ export default function IncidentsPage() {
         </select>
       </div>
 
-      <div className="rounded-lg border border-dashed border-border bg-surface p-10 text-center">
+      <div className="card-surface p-12 text-center">
         <ShieldAlert className="mx-auto h-7 w-7 text-inkMuted" aria-hidden="true" />
         <h2 className="mt-3 text-sm font-semibold">No live organization incidents yet</h2>
         <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-inkMuted">
@@ -72,10 +72,10 @@ export default function IncidentsPage() {
         </p>
         <Link
           href="/demo"
-          className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-border bg-surfaceAlt px-3.5 py-1.5 text-xs font-medium hover:bg-border/60"
+          className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-surfaceAlt px-4 text-xs font-medium transition-colors hover:bg-white/[0.08]"
         >
           <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          Open Clearly Labeled Demo Walkthrough
+          Open Demo Incident
         </Link>
       </div>
     </AppShell>

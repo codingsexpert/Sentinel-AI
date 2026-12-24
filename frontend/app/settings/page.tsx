@@ -1,4 +1,4 @@
-import { ShieldCheck, Lock, Users, Clock } from "lucide-react";
+import { ShieldCheck, Lock, Users, Clock, SlidersHorizontal } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 
 const SECTIONS = [
@@ -38,6 +38,13 @@ const SECTIONS = [
   },
 ];
 
+const SUMMARY = [
+  { label: "Analysis Model", value: "Gemini 2.5 Flash-Lite" },
+  { label: "Daily Spend Cap", value: "$0.25 / day" },
+  { label: "Snapshot Cache", value: "120s TTL (SHA-256)" },
+  { label: "Evidence Storage", value: "Private Bucket" },
+];
+
 export default function SettingsPage() {
   return (
     <AppShell
@@ -46,15 +53,14 @@ export default function SettingsPage() {
     >
       <div className="grid gap-4 md:grid-cols-2">
         {SECTIONS.map(({ icon: Icon, title, items }) => (
-          <section
-            key={title}
-            className="rounded-lg border border-border bg-surface p-5"
-          >
+          <section key={title} className="card-surface p-5">
             <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <Icon className="h-4 w-4 text-accent" aria-hidden="true" />
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-accent/15 text-accent">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </div>
               {title}
             </h2>
-            <ul className="mt-3 space-y-2 text-xs leading-relaxed text-inkMuted">
+            <ul className="mt-3.5 space-y-2 text-xs leading-relaxed text-inkMuted">
               {items.map((item) => (
                 <li key={item} className="flex gap-2">
                   <span className="text-ok">•</span>
@@ -65,6 +71,21 @@ export default function SettingsPage() {
           </section>
         ))}
       </div>
+
+      <section className="card-surface mt-6 p-5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <SlidersHorizontal className="h-4 w-4 text-accent" aria-hidden="true" />
+          Active Cost &amp; Storage Policy
+        </h2>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {SUMMARY.map(({ label, value }) => (
+            <div key={label} className="rounded-lg border border-white/[0.06] bg-canvas p-3.5">
+              <dt className="text-[11px] text-inkMuted">{label}</dt>
+              <dd className="mt-1 font-mono text-xs font-semibold text-ink">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </AppShell>
   );
 }

@@ -395,13 +395,23 @@ export default function LiveCameraPage() {
               className="aspect-video w-full -scale-x-100 object-cover"
             />
             {!active ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/90 p-6 text-center">
-                <Camera className="h-10 w-10 text-inkMuted" aria-hidden="true" />
-                <p className="mt-3 text-sm font-medium">Mac Camera is off</p>
-                <p className="mt-1 max-w-sm text-xs text-inkMuted">
-                  Click <strong>Start Mac Camera</strong> above and allow browser camera access to
-                  test live motion gating, zone dwell triggers, and Gemini 2.5 Flash analysis.
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/95 p-6 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surfaceAlt text-inkMuted ring-1 ring-white/[0.07]">
+                  <Camera className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <p className="mt-3.5 text-sm font-semibold">Mac Camera is off</p>
+                <p className="mt-1 max-w-sm text-xs leading-relaxed text-inkMuted">
+                  Allow browser camera access to test live motion gating, zone dwell triggers, and{" "}
+                  <strong>Gemini 2.5 Flash-Lite</strong> snapshot analysis.
                 </p>
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-ok px-4 text-xs font-semibold text-canvas transition-opacity hover:opacity-90"
+                >
+                  <Video className="h-4 w-4" aria-hidden="true" />
+                  Start Mac Camera
+                </button>
               </div>
             ) : (
               <div
@@ -557,7 +567,7 @@ export default function LiveCameraPage() {
 
         {/* Live Controls & Funnel Counters */}
         <aside className="space-y-4">
-          <div className="rounded-lg border border-border bg-surface p-4">
+          <div className="card-surface p-4">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
               Live Motion Gate Funnel
             </h3>
@@ -597,7 +607,7 @@ export default function LiveCameraPage() {
             ) : null}
           </div>
 
-          <div className="space-y-3 rounded-lg border border-border bg-surface p-4 text-xs">
+          <div className="card-surface space-y-3 p-4 text-xs">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
               Rule Tuning Controls
             </h3>
@@ -648,29 +658,41 @@ export default function LiveCameraPage() {
               />
             </div>
 
-            <div className="border-t border-border pt-3">
-              <p className="mb-1.5 text-[11px] text-inkMuted">Quick Zone Presets</p>
-              <div className="flex flex-wrap gap-1.5">
+            <div className="border-t border-white/[0.07] pt-3">
+              <p className="mb-2 text-[11px] text-inkMuted">Quick Zone Presets</p>
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => setZone({ x1: 0.25, y1: 0.2, x2: 0.75, y2: 0.85 })}
-                  className="rounded border border-border bg-canvas px-2 py-1 text-[11px] hover:border-accent"
+                  className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                    zone.x1 === 0.25
+                      ? "border-accent bg-accent/15 text-ink"
+                      : "border-white/[0.08] bg-canvas text-inkMuted hover:border-white/[0.2] hover:text-ink"
+                  }`}
                 >
                   Center
                 </button>
                 <button
                   type="button"
                   onClick={() => setZone({ x1: 0.05, y1: 0.15, x2: 0.48, y2: 0.85 })}
-                  className="rounded border border-border bg-canvas px-2 py-1 text-[11px] hover:border-accent"
+                  className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                    zone.x1 === 0.05
+                      ? "border-accent bg-accent/15 text-ink"
+                      : "border-white/[0.08] bg-canvas text-inkMuted hover:border-white/[0.2] hover:text-ink"
+                  }`}
                 >
-                  Left Side
+                  Left
                 </button>
                 <button
                   type="button"
                   onClick={() => setZone({ x1: 0.52, y1: 0.15, x2: 0.95, y2: 0.85 })}
-                  className="rounded border border-border bg-canvas px-2 py-1 text-[11px] hover:border-accent"
+                  className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                    zone.x1 === 0.52
+                      ? "border-accent bg-accent/15 text-ink"
+                      : "border-white/[0.08] bg-canvas text-inkMuted hover:border-white/[0.2] hover:text-ink"
+                  }`}
                 >
-                  Right Side
+                  Right
                 </button>
               </div>
             </div>

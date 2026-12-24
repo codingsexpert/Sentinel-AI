@@ -130,7 +130,7 @@ export default function CamerasPage() {
 
       <div className="grid gap-6 lg:grid-cols-[290px_1fr]">
         <div className="space-y-4">
-          <div className="rounded-lg border border-border bg-surface p-4">
+          <div className="card-surface p-4">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
               Cameras ({cameras.length})
             </h2>
@@ -183,7 +183,7 @@ export default function CamerasPage() {
             </form>
           </div>
 
-          <div className="rounded-lg border border-border bg-surface p-4">
+          <div className="card-surface p-4">
             <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-inkMuted">
               <FileVideo className="h-3.5 w-3.5" aria-hidden="true" />
               Clip Upload Check
@@ -223,7 +223,7 @@ export default function CamerasPage() {
           </div>
         </div>
 
-        <section className="rounded-lg border border-border bg-surface p-5">
+        <section className="card-surface p-5">
           <div className="mb-4">
             <h2 className="text-sm font-semibold">{selectedCamera.name}</h2>
             <p className="text-xs text-inkMuted">

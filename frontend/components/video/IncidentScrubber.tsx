@@ -65,9 +65,11 @@ export function IncidentScrubber({
     [markers, selectedMs]
   );
 
+  const boxX = 270 + (selectedMs / Math.max(1, durationMs)) * 180;
+
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-surface">
-      <div className="relative aspect-video bg-[#090B0E]">
+    <div className="card-surface overflow-hidden">
+      <div className="relative aspect-video bg-[#080A0D]">
         <svg
           viewBox="0 0 800 450"
           className="h-full w-full"
@@ -76,84 +78,87 @@ export function IncidentScrubber({
         >
           <defs>
             <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#18202B" strokeWidth="1" />
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#151C26" strokeWidth="1" />
             </pattern>
           </defs>
           <rect width="800" height="450" fill="url(#grid)" />
 
           {/* Restricted polygon overlay */}
           <polygon
-            points="210,165 590,165 650,395 160,395"
-            fill="rgba(239,68,68,0.14)"
+            points="200,150 600,150 660,400 150,400"
+            fill="rgba(239,68,68,0.12)"
             stroke="#EF4444"
             strokeWidth="2"
             strokeDasharray="6 4"
           />
-          <text x="220" y="156" fill="#EF4444" fontSize="13" fontFamily="monospace">
+          {/* Pill label for Restricted Bay A (zero border overlap) */}
+          <rect x="200" y="118" width="138" height="24" rx="5" fill="#1F1215" stroke="#EF4444" strokeWidth="1" />
+          <text x="212" y="134" fill="#FCA5A5" fontSize="11.5" fontFamily="monospace" fontWeight="600">
             Restricted Bay A
           </text>
 
-          {/* Track box + footpoint dot when scrubbed near an incident */}
+          {/* Track box + pill label cleanly INSIDE polygon (no collision!) */}
           {showOverlay && activeMarker ? (
             <g>
               <rect
-                x={270 + (selectedMs / Math.max(1, durationMs)) * 180}
-                y={180}
-                width={84}
-                height={175}
-                rx={4}
-                fill="rgba(59,130,246,0.12)"
+                x={boxX}
+                y={202}
+                width={86}
+                height={158}
+                rx={5}
+                fill="rgba(59,130,246,0.14)"
                 stroke="#3B82F6"
                 strokeWidth="2.5"
               />
+              {/* Solid pill badge above bbox */}
+              <rect x={boxX} y={172} width={128} height="22" rx="4" fill="#0F172A" stroke="#3B82F6" strokeWidth="1" />
+              <text x={boxX + 8} y="187" fill="#BFDBFE" fontSize="11" fontFamily="monospace" fontWeight="600">
+                Person · Track #1
+              </text>
+              {/* Footpoint bottom-center marker */}
               <circle
-                cx={312 + (selectedMs / Math.max(1, durationMs)) * 180}
-                cy={355}
+                cx={boxX + 43}
+                cy={360}
                 r={5.5}
                 fill="#22C55E"
                 stroke="#0B0D10"
                 strokeWidth="1.5"
               />
-              <text
-                x={270 + (selectedMs / Math.max(1, durationMs)) * 180}
-                y={170}
-                fill="#93C5FD"
-                fontSize="12"
-                fontFamily="monospace"
-              >
-                Person · Track #1
+              <rect x={boxX + 54} y={349} width="68" height="20" rx="4" fill="rgba(11,13,16,0.85)" />
+              <text x={boxX + 61} y="363" fill="#86EFAC" fontSize="10" fontFamily="monospace">
+                footpoint
               </text>
             </g>
           ) : null}
 
-          <rect x="14" y="12" width="142" height="24" rx="4" fill="rgba(11,13,16,0.75)" />
-          <text x="22" y="28" fill="#E2E8F0" fontSize="12" fontFamily="monospace">
+          <rect x="14" y="14" width="144" height="26" rx="5" fill="rgba(11,13,16,0.85)" stroke="rgba(255,255,255,0.08)" />
+          <text x="24" y="31" fill="#E2E8F0" fontSize="12" fontFamily="monospace">
             {fmt(selectedMs)} / {fmt(durationMs)}
           </text>
         </svg>
 
         {isDemo ? (
-          <span className="absolute right-3 top-3 rounded border border-severity-medium/40 bg-canvas/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-severity-medium backdrop-blur">
+          <span className="absolute right-3.5 top-3.5 rounded-md border border-severity-medium/40 bg-canvas/85 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wide text-severity-medium backdrop-blur">
             DEMO WALKTHROUGH
           </span>
         ) : null}
       </div>
 
       {/* Controls & Integrated Marker Track */}
-      <div className="space-y-3 border-t border-border p-4">
+      <div className="space-y-3 border-t border-white/[0.07] p-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setPlaying((p) => !p)}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-surfaceAlt text-ink transition-colors hover:bg-border/60"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-surfaceAlt text-ink transition-colors hover:bg-white/[0.1]"
             aria-label={playing ? "Pause preview" : "Play preview"}
           >
             {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
 
-          {/* Aligned seekbar with overlaid event dots */}
+          {/* Seekbar with overlaid dots + tactile white thumb */}
           <div className="relative flex h-6 flex-1 items-center">
-            <div className="h-2 w-full rounded-full bg-surfaceAlt">
+            <div className="h-1.5 w-full rounded-full bg-surfaceAlt">
               <div
                 className="h-full rounded-full bg-accent"
                 style={{ width: `${progressPct}%` }}
@@ -170,6 +175,11 @@ export function IncidentScrubber({
                 aria-label={`Jump to ${m.label}`}
               />
             ))}
+            {/* Tactile current-time playhead */}
+            <span
+              style={{ left: `${progressPct}%` }}
+              className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow ring-2 ring-accent"
+            />
             <input
               type="range"
               min={0}
@@ -185,10 +195,10 @@ export function IncidentScrubber({
           <button
             type="button"
             onClick={() => setShowOverlay((v) => !v)}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-colors ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
               showOverlay
-                ? "border-accent/40 bg-accent/10 text-ink"
-                : "border-border bg-surfaceAlt text-inkMuted hover:text-ink"
+                ? "border-accent/40 bg-accent/15 text-blue-200"
+                : "border-white/[0.09] bg-surfaceAlt text-inkMuted hover:text-ink"
             }`}
           >
             {showOverlay ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
@@ -204,10 +214,10 @@ export function IncidentScrubber({
                 key={m.id}
                 type="button"
                 onClick={() => onSeek(m.timeMs)}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   isActive
                     ? "border-accent bg-accent/15 text-ink"
-                    : "border-border bg-canvas text-inkMuted hover:border-accent/60 hover:text-ink"
+                    : "border-white/[0.08] bg-canvas text-inkMuted hover:border-accent/50 hover:text-ink"
                 }`}
               >
                 <span className={`h-2 w-2 rounded-full ${MARKER_COLOR[m.severity]}`} />
@@ -216,7 +226,7 @@ export function IncidentScrubber({
               </button>
             );
           })}
-          <span className="ml-auto font-mono text-[11px] text-inkMuted">
+          <span className="ml-auto font-mono text-[11px] tabular-nums text-inkMuted">
             {progressPct.toFixed(0)}%
           </span>
         </div>
