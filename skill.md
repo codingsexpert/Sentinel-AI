@@ -35,7 +35,7 @@ Before editing code in any session:
 | Layer | Choice | Notes |
 |---|---|---|
 | **Frontend** | Next.js (App Router) + React + TypeScript + Tailwind CSS | Deployed on Vercel |
-| **Backend API & Worker** | Python 3.11+ + FastAPI + Pydantic v2 | Dockerized, CPU-friendly |
+| **Backend API & Worker** | Python 3.11+ + FastAPI + Pydantic v2 | Native Python (`uvicorn`), CPU-friendly, Docker-free |
 | **Database / Auth / Storage / Realtime** | Supabase (PostgreSQL + Auth + Private Storage + `pgvector` + Realtime) | SQL migrations committed to Git |
 | **Video Processing** | OpenCV + FFmpeg (safe `subprocess` argv list, never `shell=True`) | Magic-byte + `ffprobe` validation |
 | **CV Detection & Tracking** | Replaceable Detector Adapter (`YOLO11n`/`YOLOv8n` via **ONNX Runtime** CPU-first) + **ByteTrack** | Temporary `track_id`, never personal identity |
@@ -295,7 +295,8 @@ Sentinel-AI/
 │   │   ├── workers/                  # job runner + SSE/Realtime progress emitter
 │   │   └── main.py
 │   ├── tests/
-│   ├── Dockerfile                    # CPU-only ONNX + FFmpeg container for deployment
+│   ├── Procfile                      # Native Python deployment (Docker-free)
+│   ├── requirements.txt              # Buildpack dependencies for Render/Railway
 │   └── pyproject.toml
 ├── supabase/
 │   └── migrations/                   # Versioned SQL migrations + hybrid_search RPC + RLS
@@ -537,7 +538,7 @@ Sentinel-AI/
 **Objective:** Live recruiter-ready URL, security checklist, demo video, and crisp GitHub README.
 - **Split Deployment Architecture:**
   - **Frontend (Next.js):** Vercel (`NEXT_PUBLIC_API_BASE_URL` pointing to backend URL).
-  - **Backend + Worker (FastAPI + ONNX Runtime + FFmpeg):** CPU-only `backend/Dockerfile` deployed on Hugging Face Spaces / Railway / Render / Fly.io (with `/api/v1/health` + clear cold-start handling).
+  - **Backend + Worker (FastAPI + ONNX Runtime):** Native Python buildpack (`backend/Procfile` + `backend/requirements.txt`) deployed on Render / Railway / Koyeb — zero Docker required (with `/api/v1/health` + clear cold-start handling).
   - **Data Layer:** Hosted Supabase (migrations applied, RLS verified, private bucket + demo seed loaded).
 - **Security & Hardening Checklist:**
   - Enforce CORS allowlist, HTTPS, rate limits, upload size/duration caps, signed URL TTL (≤15 min).
@@ -553,7 +554,7 @@ Sentinel-AI/
   - **"Try Live Demo"** button linking directly to `/demo`.
   - Final honest **Resume Bullet Template** filled strictly with real outputs from `eval/reports/`.
 - **Exit Criteria:** Public live URL works end-to-end (including `/demo` with no login), README is recruiter-ready, and full test suite passes.
-- **Commit:** `chore(phase-8): deployment Dockerfile, security hardening, and portfolio README`
+- **Commit:** `chore(phase-8): native Python deployment config, security hardening, and portfolio README`
 
 ---
 

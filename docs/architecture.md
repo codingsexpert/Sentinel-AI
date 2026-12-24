@@ -30,6 +30,6 @@ flowchart TD
 - **Cascade Telemetry:** Every `video_asset` and `incident` tracks `total_sampled_frames`, `motion_passed_frames`, `cv_inferred_frames`, `candidate_events_raw`, `incidents_after_dedupe`, `vlm_calls`, `estimated_cost_usd`, and `processing_duration_ms`.
 - **Hybrid RAG:** `pgvector` HNSW + Postgres `tsvector` GIN combined via Reciprocal Rank Fusion (RRF), strictly isolated by `organization_id`.
 - **Deterministic Grounding Gate:** LangGraph checks every cited `evidence_id`, `timestamp_offset_ms`, and `policy_id` against database records before saving an investigation report.
-- **Split Deployment:** Frontend on Vercel, CPU-only Dockerized FastAPI + ONNX + FFmpeg on a container host (HF Spaces / Railway / Render / Fly.io), data layer on hosted Supabase.
+- **Split Deployment (Docker-Free):** Frontend on Vercel, native Python FastAPI (`Procfile` + `requirements.txt`, CPU-friendly ONNX Runtime) on Render/Railway/Koyeb, data layer on hosted Supabase.
 
 See [docs/adr/](adr/) for detailed Architecture Decision Records.

@@ -13,7 +13,7 @@ SentinelAI turns CCTV/uploaded video clips into **verified, policy-grounded, evi
 ```mermaid
 flowchart TD
     UI["Next.js 15 Operations Dashboard\n(Vercel · Zone Drawer · Scrubber · Cost Funnel)"]
-    API["FastAPI Backend (/api/v1)\n(Docker · JWT Auth · RBAC · SSE · Magic-Byte Validation)"]
+    API["FastAPI Backend (/api/v1)\n(Python/Uvicorn · JWT Auth · RBAC · SSE · Magic-Byte Validation)"]
     DB["Supabase\n(Postgres + RLS + pgvector HNSW + tsvector GIN + Private Storage)"]
 
     S0["Stage 0: OpenCV Motion Gate\nSkips static frames before neural inference"]
@@ -86,7 +86,7 @@ python eval/run_vlm_eval.py
 - [x] **Phase 5:** Hybrid RAG (`pgvector` + `tsvector` + RRF) & replaceable VLM adapter
 - [x] **Phase 6:** Cyclic grounding workflow & deterministic verifier
 - [x] **Phase 7:** Reproducible `eval/` benchmark suite & `/benchmarks` page
-- [x] **Phase 8:** Split-deployment `Dockerfile`, demo script & portfolio documentation
+- [x] **Phase 8:** Docker-free deployment config (`Procfile`, `requirements.txt`), demo script & portfolio documentation
 
 *Stretch goals (optional after live keys are connected): live RTSP worker, Redis + Celery distributed queue, Langfuse tracing.*
 
@@ -121,7 +121,7 @@ Apply SQL migrations sequentially from `supabase/migrations/001_foundation.sql` 
 ## Split Deployment Plan
 
 - **Frontend (`frontend/`):** Deploy to **Vercel** (`NEXT_PUBLIC_API_BASE_URL` → backend URL).
-- **Backend + CV Worker (`backend/Dockerfile`):** Deploy CPU-only container (includes FFmpeg + OpenCV + ONNX Runtime) to **Hugging Face Spaces**, **Railway**, **Render**, or **Fly.io**.
+- **Backend + CV Worker (`backend/Procfile` + `backend/requirements.txt`):** Deploy natively using Python buildpacks on **Render**, **Railway**, or **Koyeb** — zero Docker required (`uvicorn app.main:app --host 0.0.0.0 --port $PORT`).
 - **Data / Auth / Storage / Vector:** Hosted **Supabase**.
 
 See [docs/demo_script.md](docs/demo_script.md) for the 60–90s walkthrough guide and [docs/adr/](docs/adr/) for Architecture Decision Records.
