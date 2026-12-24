@@ -17,6 +17,10 @@ class SlidingWindowRateLimiter:
     def check(self, key: str) -> None:
         now = time.monotonic()
         cutoff = now - self.window_seconds
+        if len(self._buckets) > 1000:
+            stale_keys = [k for k, q in self._buckets.items() if not q or q[-1] < cutoff]
+            for k in stale_keys:
+                self._buckets.pop(k, None)
         bucket = self._buckets[key]
         while bucket and bucket[0] < cutoff:
             bucket.popleft()

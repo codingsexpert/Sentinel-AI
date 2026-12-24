@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, EyeOff, Pause, Play } from "lucide-react";
 
 export interface ScrubberMarker {
@@ -39,22 +39,32 @@ export function IncidentScrubber({
 }) {
   const [showOverlay, setShowOverlay] = useState(true);
   const [playing, setPlaying] = useState(false);
+  const selectedMsRef = useRef(selectedMs);
+  selectedMsRef.current = selectedMs;
 
   useEffect(() => {
     if (!playing) return;
+    // Single stable interval for entire playback (no teardown/recreate per tick)
     const id = window.setInterval(() => {
-      onSeek(selectedMs + 250 >= durationMs ? 0 : selectedMs + 250);
+      const next = selectedMsRef.current + 250;
+      onSeek(next >= durationMs ? 0 : next);
     }, 150);
     return () => window.clearInterval(id);
-  }, [playing, selectedMs, durationMs, onSeek]);
+  }, [playing, durationMs, onSeek]);
 
   const progressPct = durationMs > 0 ? Math.min(100, (selectedMs / durationMs) * 100) : 0;
-  const activeMarker = markers.reduce<ScrubberMarker | null>((best, m) => {
-    if (Math.abs(m.timeMs - selectedMs) <= 2200) {
-      if (!best || Math.abs(m.timeMs - selectedMs) < Math.abs(best.timeMs - selectedMs)) return m;
-    }
-    return best;
-  }, null);
+  const activeMarker = useMemo(
+    () =>
+      markers.reduce<ScrubberMarker | null>((best, m) => {
+        if (Math.abs(m.timeMs - selectedMs) <= 2200) {
+          if (!best || Math.abs(m.timeMs - selectedMs) < Math.abs(best.timeMs - selectedMs)) {
+            return m;
+          }
+        }
+        return best;
+      }, null),
+    [markers, selectedMs]
+  );
 
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface">

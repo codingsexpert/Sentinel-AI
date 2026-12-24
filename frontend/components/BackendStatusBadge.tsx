@@ -12,22 +12,19 @@ export function BackendStatusBadge() {
   >({ kind: "loading" });
 
   useEffect(() => {
-    let active = true;
-    fetchApi<HealthResponse>("/api/v1/health")
+    const controller = new AbortController();
+    fetchApi<HealthResponse>("/api/v1/health", { signal: controller.signal })
       .then((data) => {
-        if (active) setState({ kind: "ok", data });
+        setState({ kind: "ok", data });
       })
       .catch((err: unknown) => {
-        if (active) {
-          setState({
-            kind: "error",
-            message: err instanceof Error ? err.message : "API unreachable",
-          });
-        }
+        if (controller.signal.aborted) return;
+        setState({
+          kind: "error",
+          message: err instanceof Error ? err.message : "API unreachable",
+        });
       });
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, []);
 
   if (state.kind === "loading") {

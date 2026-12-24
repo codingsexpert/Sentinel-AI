@@ -203,12 +203,19 @@ class SupabaseFoundationRepository:
         if not settings.supabase_service_role_key.startswith("sb_secret_"):
             headers["Authorization"] = f"Bearer {settings.supabase_service_role_key}"
         self.headers = headers
+        # Reuse a single pooled AsyncClient across queries (avoids TCP/TLS handshake per call).
+        self._client = httpx.AsyncClient(
+            timeout=8.0,
+            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+            headers=headers,
+        )
+
+    async def aclose(self) -> None:
+        if not self._client.is_closed:
+            await self._client.aclose()
 
     async def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            response = await client.request(
-                method, f"{self.base_url}/{path}", headers=self.headers, **kwargs
-            )
+        response = await self._client.request(method, f"{self.base_url}/{path}", **kwargs)
         if response.status_code == 409:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,

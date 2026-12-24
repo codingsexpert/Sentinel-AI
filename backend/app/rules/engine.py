@@ -230,6 +230,10 @@ class RuleEngine:
                         mem.triggered = False
                         mem.max_conf = 0.0
                         mem.timestamps.clear()
+                    # Evict long-gone tracks to keep memory bounded O(active tracks)
+                    if mem.miss_streak >= cfg.hysteresis_frames * 4:
+                        self._memory.pop(key, None)
+                        continue
                 mem.last_point = pt
 
         return emitted

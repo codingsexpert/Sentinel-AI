@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Protocol
 from uuid import UUID, uuid4
@@ -132,6 +133,10 @@ class PolicyChunkRecord:
     embedding: list[float]
     is_active: bool = True
     metadata: dict = field(default_factory=dict)
+    # Precomputed at index time to eliminate regex & norm overhead on queries
+    search_text_lower: str = ""
+    token_counts: dict[str, int] = field(default_factory=dict)
+    embedding_norm: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,6 +175,8 @@ class HybridPolicyRetriever:
         pieces = chunk_policy_text(policy.content)
         for idx, piece in enumerate(pieces):
             enriched = f"{policy.policy_code} {policy.title}: {piece}".strip()
+            emb = self.embedder.embed(enriched)
+            norm = math.sqrt(sum(v * v for v in emb))
             self.chunks.append(
                 PolicyChunkRecord(
                     id=uuid4(),
@@ -179,9 +186,12 @@ class HybridPolicyRetriever:
                     policy_code=policy.policy_code,
                     chunk_index=idx,
                     content=piece,
-                    embedding=self.embedder.embed(enriched),
+                    embedding=emb,
                     is_active=policy.is_active,
                     metadata={"version": policy.version},
+                    search_text_lower=enriched.lower(),
+                    token_counts=dict(Counter(tokenize(enriched))),
+                    embedding_norm=norm,
                 )
             )
         return len(pieces)
@@ -204,22 +214,36 @@ class HybridPolicyRetriever:
             return []
 
         q_vec = self.embedder.embed(query)
-        vec_scored = sorted(
-            [
-                (c, cosine_similarity(q_vec, c.embedding))
-                for c in pool
-            ],
-            key=lambda pair: pair[1],
-            reverse=True,
-        )
-        fts_scored = sorted(
-            [
-                (c, lexical_score(query, f"{c.policy_code} {c.policy_title} {c.content}"))
-                for c in pool
-            ],
-            key=lambda pair: pair[1],
-            reverse=True,
-        )
+        q_norm = math.sqrt(sum(v * v for v in q_vec))
+        q_tokens = set(tokenize(query))
+        q_lower = query.lower()
+
+        vec_scored = []
+        fts_scored = []
+        for c in pool:
+            if q_norm > 0.0 and c.embedding_norm > 0.0 and len(q_vec) == len(c.embedding):
+                v_score = sum(x * y for x, y in zip(q_vec, c.embedding, strict=True)) / (
+                    q_norm * c.embedding_norm
+                )
+            else:
+                v_score = 0.0
+            vec_scored.append((c, v_score))
+
+            if c.token_counts and q_tokens:
+                f_score = 0.0
+                for tok in q_tokens:
+                    cnt = c.token_counts.get(tok, 0)
+                    if cnt:
+                        bonus = 2.5 if any(ch.isdigit() for ch in tok) or "-" in tok else 1.0
+                        f_score += bonus * (1.0 + math.log1p(cnt))
+                if len(q_lower) >= 4 and q_lower in c.search_text_lower:
+                    f_score += 3.0
+            else:
+                f_score = lexical_score(query, f"{c.policy_code} {c.policy_title} {c.content}")
+            fts_scored.append((c, f_score))
+
+        vec_scored.sort(key=lambda pair: pair[1], reverse=True)
+        fts_scored.sort(key=lambda pair: pair[1], reverse=True)
 
         vec_ranks = {c.id: rank for rank, (c, score) in enumerate(vec_scored, start=1) if score > 0}
         vec_scores = {c.id: score for c, score in vec_scored}

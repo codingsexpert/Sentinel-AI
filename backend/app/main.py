@@ -6,9 +6,11 @@ from uuid import uuid4
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes import cameras, foundation, health, incidents, live, videos
+from app.core.auth import close_auth_client
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, correlation_id_ctx, get_logger
 from app.db.incidents_repo import IncidentsRepository, InMemoryIncidentsRepository
@@ -50,6 +52,10 @@ def create_app(
             incidents_repo if incidents_repo is not None else InMemoryIncidentsRepository()
         )
         yield
+        # Cleanly release pooled HTTP connections on shutdown
+        await close_auth_client()
+        if hasattr(app.state.foundation_repo, "aclose"):
+            await app.state.foundation_repo.aclose()
 
     app = FastAPI(
         title=cfg.app_name,
@@ -62,6 +68,7 @@ def create_app(
 
     app.dependency_overrides[get_settings] = lambda: cfg
 
+    app.add_middleware(GZipMiddleware, minimum_size=500)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origin_list,

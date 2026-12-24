@@ -68,6 +68,7 @@ export default function LiveCameraPage() {
   const snapCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const prevGrayRef = useRef<Uint8ClampedArray | null>(null);
+  const grayBufRef = useRef<Uint8ClampedArray | null>(null);
   const dwellStartRef = useRef<number | null>(null);
   const lastTriggerRef = useRef<number>(0);
 
@@ -230,15 +231,22 @@ export default function LiveCameraPage() {
       const sh = sample.height;
       ctx.drawImage(video, 0, 0, sw, sh);
       const img = ctx.getImageData(0, 0, sw, sh).data;
-      const gray = new Uint8ClampedArray(sw * sh);
-      for (let i = 0; i < gray.length; i++) {
+      const len = sw * sh;
+      // Double-buffer reusable TypedArrays to eliminate 2 FPS GC allocation churn
+      if (!grayBufRef.current || grayBufRef.current.length !== len) {
+        grayBufRef.current = new Uint8ClampedArray(len);
+      }
+      const gray = grayBufRef.current;
+      for (let i = 0; i < len; i++) {
         gray[i] = Math.round(0.299 * img[i * 4] + 0.587 * img[i * 4 + 1] + 0.114 * img[i * 4 + 2]);
       }
 
       setSampledFrames((n) => n + 1);
       const prev = prevGrayRef.current;
-      prevGrayRef.current = gray;
-      if (!prev) return;
+      if (!prev) {
+        prevGrayRef.current = new Uint8ClampedArray(gray);
+        return;
+      }
 
       // Measure mean absolute pixel diff strictly inside the restricted zone
       const xStart = Math.floor(zone.x1 * sw);
@@ -254,8 +262,13 @@ export default function LiveCameraPage() {
           count++;
         }
       }
+      // Swap double buffers in place (zero allocation)
+      prevGrayRef.current = gray;
+      grayBufRef.current = prev;
+
       const meanDiff = count > 0 ? diffSum / count : 0;
-      setLastMotionScore(Number(meanDiff.toFixed(1)));
+      const roundedDiff = Number(meanDiff.toFixed(1));
+      setLastMotionScore((curr) => (curr === roundedDiff ? curr : roundedDiff));
 
       const now = Date.now();
       if (meanDiff >= motionThreshold) {

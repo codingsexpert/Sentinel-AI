@@ -195,6 +195,7 @@ export function ZoneDrawer({
         drawScene();
         URL.revokeObjectURL(url);
       };
+      img.onerror = () => URL.revokeObjectURL(url);
       img.src = url;
     } else if (file.type.startsWith("video/")) {
       const video = document.createElement("video");
@@ -202,6 +203,7 @@ export function ZoneDrawer({
       video.muted = true;
       video.playsInline = true;
       video.currentTime = 0.5;
+      video.onerror = () => URL.revokeObjectURL(url);
       video.onloadeddata = () => {
         const off = document.createElement("canvas");
         off.width = video.videoWidth || 800;
