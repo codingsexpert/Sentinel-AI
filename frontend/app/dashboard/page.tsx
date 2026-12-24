@@ -40,7 +40,8 @@ export default function DashboardPage() {
             <li className="text-ok">✓ Phase 4 — Timeline scrubber, cost funnel card, review flow & /demo</li>
             <li className="text-ok">✓ Phase 5 — Hybrid RAG (pgvector + tsvector + RRF) & VLM adapter</li>
             <li className="text-ok">✓ Phase 6 — Cyclic LangGraph & deterministic grounding verifier</li>
-            <li>○ Phase 7 — Reproducible eval/ benchmarks</li>
+            <li className="text-ok">✓ Phase 7 — Reproducible eval/ benchmarks & /benchmarks UI</li>
+            <li className="text-ok">✓ Phase 8 — Split-deployment Dockerfile, demo script & README</li>
           </ul>
         </div>
 
