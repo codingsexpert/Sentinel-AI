@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     vlm_provider: Literal["gemini", "openai", "mock"] = "mock"
     vlm_model_name: str = ""
     vlm_api_key: str = ""
+    vlm_daily_budget_usd: float = Field(default=0.25, ge=0.0, le=50.0)
     embedding_provider: Literal["gemini", "openai", "mock"] = "mock"
     embedding_model: str = ""
     embedding_api_key: str = ""

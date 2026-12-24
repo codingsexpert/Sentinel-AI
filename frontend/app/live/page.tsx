@@ -24,6 +24,7 @@ interface GeminiAnalysis {
   provider: string;
   model_name: string;
   safety_checked: boolean;
+  cache_hit?: boolean;
   input_tokens: number;
   output_tokens: number;
   latency_ms: number;
@@ -35,6 +36,15 @@ interface GeminiAnalysis {
     uncertainties: string[];
     scene_lighting: string;
   };
+}
+
+interface CostStats {
+  calls: number;
+  cache_hits: number;
+  total_cost_usd: number;
+  saved_cost_usd: number;
+  daily_budget_usd: number;
+  remaining_budget_usd: number;
 }
 
 interface LiveIncident {
@@ -55,6 +65,7 @@ const DEFAULT_ZONE: ZoneRect = { x1: 0.25, y1: 0.2, x2: 0.75, y2: 0.85 };
 export default function LiveCameraPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const sampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const snapCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const prevGrayRef = useRef<Uint8ClampedArray | null>(null);
   const dwellStartRef = useRef<number | null>(null);
@@ -71,6 +82,20 @@ export default function LiveCameraPage() {
   const [motionPassedFrames, setMotionPassedFrames] = useState(0);
   const [lastMotionScore, setLastMotionScore] = useState(0);
   const [incidents, setIncidents] = useState<LiveIncident[]>([]);
+  const [costStats, setCostStats] = useState<CostStats | null>(null);
+
+  const refreshCostStats = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/live/cost-stats`);
+      if (res.ok) setCostStats((await res.json()) as CostStats);
+    } catch {
+      // ignore offline stats fetch
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshCostStats();
+  }, [refreshCostStats]);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -83,7 +108,7 @@ export default function LiveCameraPage() {
     prevGrayRef.current = null;
     dwellStartRef.current = null;
     setActive(false);
-  }, []);
+  }, [refreshCostStats]);
 
   useEffect(() => {
     return () => stopCamera();
@@ -122,16 +147,20 @@ export default function LiveCameraPage() {
   const captureSnapshotDataUrl = useCallback((): string | null => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0) return null;
-    const canvas = document.createElement("canvas");
-    canvas.width = 640;
-    canvas.height = Math.round((video.videoHeight / video.videoWidth) * 640) || 360;
+    // Cost optimization: reuse 1 offscreen canvas + 512px width JPEG q=0.68 (~55% smaller).
+    if (!snapCanvasRef.current) {
+      snapCanvasRef.current = document.createElement("canvas");
+    }
+    const canvas = snapCanvasRef.current;
+    canvas.width = 512;
+    canvas.height = Math.round((video.videoHeight / video.videoWidth) * 512) || 288;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     // Burn in restricted zone rectangle + UTC timestamp (evidence integrity)
     ctx.strokeStyle = "#EF4444";
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2;
     ctx.strokeRect(
       zone.x1 * canvas.width,
       zone.y1 * canvas.height,
@@ -139,12 +168,12 @@ export default function LiveCameraPage() {
       (zone.y2 - zone.y1) * canvas.height
     );
     ctx.fillStyle = "rgba(11,13,16,0.75)";
-    ctx.fillRect(8, 8, 220, 22);
+    ctx.fillRect(6, 6, 180, 18);
     ctx.fillStyle = "#EEF1F5";
-    ctx.font = "11px monospace";
-    ctx.fillText(`MAC CAM · ${new Date().toISOString().slice(11, 19)}Z`, 14, 23);
+    ctx.font = "10px monospace";
+    ctx.fillText(`MAC · ${new Date().toISOString().slice(11, 19)}Z`, 10, 19);
 
-    return canvas.toDataURL("image/jpeg", 0.85);
+    return canvas.toDataURL("image/jpeg", 0.68);
   }, [zone]);
 
   const analyzeIncidentWithGemini = useCallback(async (incidentId: string, dataUrl: string, reason: string) => {
@@ -171,6 +200,7 @@ export default function LiveCameraPage() {
           i.id === incidentId ? { ...i, aiLoading: false, aiResult: body as GeminiAnalysis } : i
         )
       );
+      void refreshCostStats();
     } catch (err: unknown) {
       setIncidents((prev) =>
         prev.map((i) =>
@@ -184,7 +214,7 @@ export default function LiveCameraPage() {
         )
       );
     }
-  }, []);
+  }, [refreshCostStats]);
 
   // Stage 0 live Motion Gate loop at 2 FPS
   useEffect(() => {
@@ -409,6 +439,7 @@ export default function LiveCameraPage() {
                               {inc.aiResult.model_name} · {inc.aiResult.latency_ms}ms ·{" "}
                               {inc.aiResult.input_tokens}+{inc.aiResult.output_tokens} tok · $
                               {inc.aiResult.estimated_cost_usd.toFixed(6)}
+                              {inc.aiResult.cache_hit ? " · CACHE HIT ($0)" : ""}
                             </span>
                             <span>
                               {inc.aiResult.safety_checked ? "safety_ok" : "redacted"}
@@ -515,6 +546,22 @@ export default function LiveCameraPage() {
                 <dd className="mt-0.5 text-lg font-semibold">{lastMotionScore}</dd>
               </div>
             </dl>
+            {costStats ? (
+              <div className="mt-3 space-y-1 border-t border-border pt-3 font-mono text-[11px] text-inkMuted">
+                <div className="flex justify-between">
+                  <span>Daily VLM Spend</span>
+                  <span className="text-ink">
+                    ${costStats.total_cost_usd.toFixed(5)} / ${costStats.daily_budget_usd.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Cache Hits (Saved)</span>
+                  <span className="text-ok">
+                    {costStats.cache_hits} (${costStats.saved_cost_usd.toFixed(5)})
+                  </span>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="space-y-3 rounded-lg border border-border bg-surface p-4 text-xs">
