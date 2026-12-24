@@ -75,6 +75,7 @@ export default function LiveCameraPage() {
   const sampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const snapCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const startTokenRef = useRef(0);
   const prevGrayRef = useRef<Uint8ClampedArray | null>(null);
   const grayBufRef = useRef<Uint8ClampedArray | null>(null);
   const frameRingRef = useRef<string[]>([]);
@@ -109,20 +110,51 @@ export default function LiveCameraPage() {
   }, [refreshCostStats]);
 
   const stopCamera = useCallback(() => {
+    // Invalidate any in-flight getUserMedia() promise so it cannot re-open after stop.
+    startTokenRef.current += 1;
+
+    const streams = new Set<MediaStream>();
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
+      streams.add(streamRef.current);
       streamRef.current = null;
     }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
+    const video = videoRef.current;
+    if (video && video.srcObject instanceof MediaStream) {
+      streams.add(video.srcObject);
     }
+
+    streams.forEach((stream) => {
+      stream.getTracks().forEach((track) => {
+        track.enabled = false;
+        track.stop();
+      });
+    });
+
+    if (video) {
+      video.pause();
+      video.srcObject = null;
+      video.removeAttribute("src");
+      video.load();
+    }
+
     prevGrayRef.current = null;
+    grayBufRef.current = null;
+    frameRingRef.current = [];
+    tickCountRef.current = 0;
     dwellStartRef.current = null;
+    setLastMotionScore(0);
     setActive(false);
   }, []);
 
   useEffect(() => {
-    return () => stopCamera();
+    const onUnload = () => stopCamera();
+    window.addEventListener("pagehide", onUnload);
+    window.addEventListener("beforeunload", onUnload);
+    return () => {
+      window.removeEventListener("pagehide", onUnload);
+      window.removeEventListener("beforeunload", onUnload);
+      stopCamera();
+    };
   }, [stopCamera]);
 
   async function startCamera() {
@@ -131,22 +163,49 @@ export default function LiveCameraPage() {
       setCamError("Camera API unavailable in this browser. Open on http://localhost:3000.");
       return;
     }
+    // Always release any prior stream before opening a new one.
+    stopCamera();
+    const myToken = startTokenRef.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
         audio: false,
       });
+
+      // If Stop or unmount happened while waiting for permission, kill immediately.
+      if (startTokenRef.current !== myToken) {
+        stream.getTracks().forEach((track) => {
+          track.enabled = false;
+          track.stop();
+        });
+        return;
+      }
+
+      stream.getVideoTracks().forEach((track) => {
+        track.onended = () => stopCamera();
+      });
+
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+      const video = videoRef.current;
+      if (video) {
+        video.srcObject = stream;
+        await video.play();
+        if (startTokenRef.current !== myToken) {
+          stopCamera();
+          return;
+        }
       }
       prevGrayRef.current = null;
+      grayBufRef.current = null;
+      frameRingRef.current = [];
+      tickCountRef.current = 0;
       dwellStartRef.current = null;
       setSampledFrames(0);
       setMotionPassedFrames(0);
+      setLastMotionScore(0);
       setActive(true);
     } catch (err: unknown) {
+      stopCamera();
       setCamError(
         err instanceof Error
           ? `Could not access Mac camera: ${err.message}. Check macOS Privacy -> Camera permission.`
