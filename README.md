@@ -29,7 +29,7 @@ Sentinel-AI/
 ## Build Roadmap
 
 - [x] **Phase 0:** Repo audit, architecture docs, ADRs, env templates
-- [ ] **Phase 1:** Foundation — FastAPI, Next.js, Supabase Auth & 2-org RLS
+- [x] **Phase 1:** Foundation — FastAPI, Next.js, Supabase Auth & 2-org RLS
 - [ ] **Phase 2:** Cameras, secure video upload, job tracking & interactive Zone/Tripwire Drawer
 - [ ] **Phase 3:** 3-Stage CV pipeline (Motion Gate, ONNX YOLO + ByteTrack, Rules, Evidence Builder)
 - [ ] **Phase 4:** Operations dashboard, timeline scrubber, cost funnel card, review flow & `/demo` mode

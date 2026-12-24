@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+import time
+from contextlib import asynccontextmanager
+from uuid import uuid4
+
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api.routes import foundation, health
+from app.core.config import Settings, get_settings
+from app.core.logging import configure_logging, correlation_id_ctx, get_logger
+from app.db.repository import (
+    FoundationRepository,
+    InMemoryFoundationRepository,
+    SupabaseFoundationRepository,
+)
+
+logger = get_logger(__name__)
+
+
+def create_app(
+    settings: Settings | None = None,
+    foundation_repo: FoundationRepository | None = None,
+) -> FastAPI:
+    cfg = settings or get_settings()
+    configure_logging(cfg.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        cfg.validate_for_runtime()
+        if foundation_repo is not None:
+            app.state.foundation_repo = foundation_repo
+        elif cfg.supabase_configured:
+            app.state.foundation_repo = SupabaseFoundationRepository(cfg)
+        else:
+            logger.warning(
+                "Supabase not configured; running with in-memory repository (dev/test only)."
+            )
+            app.state.foundation_repo = InMemoryFoundationRepository()
+        yield
+
+    app = FastAPI(
+        title=cfg.app_name,
+        version="0.1.0",
+        description="Evidence-First Video Intelligence & Incident Triage API",
+        docs_url=f"{cfg.api_prefix}/docs",
+        openapi_url=f"{cfg.api_prefix}/openapi.json",
+        lifespan=lifespan,
+    )
+
+    app.dependency_overrides[get_settings] = lambda: cfg
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.middleware("http")
+    async def request_context_middleware(request: Request, call_next) -> Response:
+        incoming_id = request.headers.get("X-Correlation-ID", "").strip()
+        corr_id = incoming_id or str(uuid4())
+        token = correlation_id_ctx.set(corr_id)
+        start = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            logger.exception(
+                "Unhandled request error",
+                extra={"extra_fields": {"path": request.url.path, "method": request.method}},
+            )
+            correlation_id_ctx.reset(token)
+            return JSONResponse(
+                status_code=500,
+                content={"detail": "Internal server error.", "correlation_id": corr_id},
+            )
+        duration_ms = round((time.perf_counter() - start) * 1000, 2)
+        response.headers["X-Correlation-ID"] = corr_id
+        logger.info(
+            "http_request",
+            extra={
+                "extra_fields": {
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status_code": response.status_code,
+                    "duration_ms": duration_ms,
+                }
+            },
+        )
+        correlation_id_ctx.reset(token)
+        return response
+
+    app.include_router(health.router, prefix=cfg.api_prefix)
+    app.include_router(foundation.router, prefix=cfg.api_prefix)
+
+    return app
+
+
+app = create_app()
