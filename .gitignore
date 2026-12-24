@@ -1,0 +1,44 @@
+# Environment files & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# ML models & heavy media binaries (never commit large weights/videos)
+backend/models/*.onnx
+backend/models/*.pt
+backend/models/*.pth
+*.mp4
+*.webm
+*.mov
+*.avi
+!sample_data/.gitkeep
+
+# Node / Next.js
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+*.tsbuildinfo
+.vercel/
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+*.log
