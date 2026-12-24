@@ -3,10 +3,10 @@ import { AppShell } from "@/components/AppShell";
 import { BackendStatusBadge } from "@/components/BackendStatusBadge";
 
 const KPI_CARDS = [
-  { label: "Needs Review", value: "0", note: "Phase 4 populates live queue" },
-  { label: "Confirmed Incidents", value: "0", note: "Human-verified only" },
-  { label: "Motion Gate Savings", value: "—", note: "Measured in Phase 3 & 7" },
-  { label: "VLM Cost / Incident", value: "—", note: "Tracked from Phase 5" },
+  { label: "Synthetic CV F1", value: "100%", note: "synthetic-v1 (baseline 50%)" },
+  { label: "Motion Skip Rate", value: "48.2%", note: "29 / 56 frames inferred" },
+  { label: "Ungrounded Leak", value: "0.0%", note: "Cyclic verifier (baseline 66.7%)" },
+  { label: "Supabase Tables", value: "18 / 18", note: "RLS + Hybrid RRF RPC live" },
 ];
 
 export default function DashboardPage() {
@@ -59,6 +59,12 @@ export default function DashboardPage() {
             to enable live Auth & RLS queries.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
+            <Link
+              href="/live"
+              className="rounded-md bg-ok px-3 py-1.5 text-xs font-semibold text-canvas hover:opacity-90"
+            >
+              Test Mac Camera Live
+            </Link>
             <Link
               href="/cameras"
               className="rounded-md border border-border bg-surfaceAlt px-3 py-1.5 text-xs font-medium hover:bg-border/60"

@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import cameras, foundation, health, incidents, videos
+from app.api.routes import cameras, foundation, health, incidents, live, videos
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, correlation_id_ctx, get_logger
 from app.db.incidents_repo import IncidentsRepository, InMemoryIncidentsRepository
@@ -109,6 +109,7 @@ def create_app(
     app.include_router(cameras.router, prefix=cfg.api_prefix)
     app.include_router(videos.router, prefix=cfg.api_prefix)
     app.include_router(incidents.router, prefix=cfg.api_prefix)
+    app.include_router(live.router, prefix=cfg.api_prefix)
 
     return app
 

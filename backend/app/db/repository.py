@@ -194,12 +194,15 @@ class SupabaseFoundationRepository:
 
     def __init__(self, settings: Settings) -> None:
         self.base_url = f"{settings.supabase_url.rstrip('/')}/rest/v1"
-        self.headers = {
+        headers = {
             "apikey": settings.supabase_service_role_key,
-            "Authorization": f"Bearer {settings.supabase_service_role_key}",
             "Content-Type": "application/json",
             "Prefer": "return=representation",
         }
+        # New `sb_secret_` keys work with `apikey` alone; legacy JWT keys also take Bearer.
+        if not settings.supabase_service_role_key.startswith("sb_secret_"):
+            headers["Authorization"] = f"Bearer {settings.supabase_service_role_key}"
+        self.headers = headers
 
     async def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
         async with httpx.AsyncClient(timeout=8.0) as client:

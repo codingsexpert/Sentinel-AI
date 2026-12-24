@@ -1,0 +1,602 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Camera,
+  CheckCircle2,
+  Loader2,
+  Sparkles,
+  Square,
+  Video,
+  XCircle,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { API_BASE_URL } from "@/lib/api/client";
+
+interface ZoneRect {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+interface GeminiAnalysis {
+  provider: string;
+  model_name: string;
+  safety_checked: boolean;
+  input_tokens: number;
+  output_tokens: number;
+  latency_ms: number;
+  estimated_cost_usd: number;
+  analysis: {
+    summary: string;
+    visible_objects: string[];
+    observations: string[];
+    uncertainties: string[];
+    scene_lighting: string;
+  };
+}
+
+interface LiveIncident {
+  id: string;
+  capturedAt: string;
+  motionScore: number;
+  dwellSeconds: number;
+  snapshotDataUrl: string;
+  triggerReason: string;
+  reviewStatus: "needs_review" | "confirmed" | "dismissed";
+  aiResult?: GeminiAnalysis;
+  aiError?: string;
+  aiLoading?: boolean;
+}
+
+const DEFAULT_ZONE: ZoneRect = { x1: 0.25, y1: 0.2, x2: 0.75, y2: 0.85 };
+
+export default function LiveCameraPage() {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const sampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const prevGrayRef = useRef<Uint8ClampedArray | null>(null);
+  const dwellStartRef = useRef<number | null>(null);
+  const lastTriggerRef = useRef<number>(0);
+
+  const [active, setActive] = useState(false);
+  const [camError, setCamError] = useState<string | null>(null);
+  const [zone, setZone] = useState<ZoneRect>(DEFAULT_ZONE);
+  const [motionThreshold, setMotionThreshold] = useState(14);
+  const [minDwellSec, setMinDwellSec] = useState(1.5);
+  const [cooldownSec, setCooldownSec] = useState(10);
+
+  const [sampledFrames, setSampledFrames] = useState(0);
+  const [motionPassedFrames, setMotionPassedFrames] = useState(0);
+  const [lastMotionScore, setLastMotionScore] = useState(0);
+  const [incidents, setIncidents] = useState<LiveIncident[]>([]);
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    prevGrayRef.current = null;
+    dwellStartRef.current = null;
+    setActive(false);
+  }, []);
+
+  useEffect(() => {
+    return () => stopCamera();
+  }, [stopCamera]);
+
+  async function startCamera() {
+    setCamError(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCamError("Camera API unavailable in this browser. Open on http://localhost:3000.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      prevGrayRef.current = null;
+      dwellStartRef.current = null;
+      setSampledFrames(0);
+      setMotionPassedFrames(0);
+      setActive(true);
+    } catch (err: unknown) {
+      setCamError(
+        err instanceof Error
+          ? `Could not access Mac camera: ${err.message}. Check macOS Privacy -> Camera permission.`
+          : "Could not access Mac camera."
+      );
+    }
+  }
+
+  const captureSnapshotDataUrl = useCallback((): string | null => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = Math.round((video.videoHeight / video.videoWidth) * 640) || 360;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Burn in restricted zone rectangle + UTC timestamp (evidence integrity)
+    ctx.strokeStyle = "#EF4444";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(
+      zone.x1 * canvas.width,
+      zone.y1 * canvas.height,
+      (zone.x2 - zone.x1) * canvas.width,
+      (zone.y2 - zone.y1) * canvas.height
+    );
+    ctx.fillStyle = "rgba(11,13,16,0.75)";
+    ctx.fillRect(8, 8, 220, 22);
+    ctx.fillStyle = "#EEF1F5";
+    ctx.font = "11px monospace";
+    ctx.fillText(`MAC CAM · ${new Date().toISOString().slice(11, 19)}Z`, 14, 23);
+
+    return canvas.toDataURL("image/jpeg", 0.85);
+  }, [zone]);
+
+  const analyzeIncidentWithGemini = useCallback(async (incidentId: string, dataUrl: string, reason: string) => {
+    setIncidents((prev) =>
+      prev.map((i) => (i.id === incidentId ? { ...i, aiLoading: true, aiError: undefined } : i))
+    );
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/live/analyze-snapshot`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          image_base64: dataUrl,
+          mime_type: "image/jpeg",
+          zone_name: "Mac Camera Restricted Zone",
+          trigger_reason: reason,
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(body?.detail || `HTTP ${response.status}`);
+      }
+      setIncidents((prev) =>
+        prev.map((i) =>
+          i.id === incidentId ? { ...i, aiLoading: false, aiResult: body as GeminiAnalysis } : i
+        )
+      );
+    } catch (err: unknown) {
+      setIncidents((prev) =>
+        prev.map((i) =>
+          i.id === incidentId
+            ? {
+                ...i,
+                aiLoading: false,
+                aiError: err instanceof Error ? err.message : "VLM request failed",
+              }
+            : i
+        )
+      );
+    }
+  }, []);
+
+  // Stage 0 live Motion Gate loop at 2 FPS
+  useEffect(() => {
+    if (!active) return;
+    const interval = window.setInterval(() => {
+      const video = videoRef.current;
+      const sample = sampleCanvasRef.current;
+      if (!video || !sample || video.videoWidth === 0) return;
+      const ctx = sample.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return;
+
+      const sw = sample.width;
+      const sh = sample.height;
+      ctx.drawImage(video, 0, 0, sw, sh);
+      const img = ctx.getImageData(0, 0, sw, sh).data;
+      const gray = new Uint8ClampedArray(sw * sh);
+      for (let i = 0; i < gray.length; i++) {
+        gray[i] = Math.round(0.299 * img[i * 4] + 0.587 * img[i * 4 + 1] + 0.114 * img[i * 4 + 2]);
+      }
+
+      setSampledFrames((n) => n + 1);
+      const prev = prevGrayRef.current;
+      prevGrayRef.current = gray;
+      if (!prev) return;
+
+      // Measure mean absolute pixel diff strictly inside the restricted zone
+      const xStart = Math.floor(zone.x1 * sw);
+      const xEnd = Math.min(sw, Math.ceil(zone.x2 * sw));
+      const yStart = Math.floor(zone.y1 * sh);
+      const yEnd = Math.min(sh, Math.ceil(zone.y2 * sh));
+      let diffSum = 0;
+      let count = 0;
+      for (let y = yStart; y < yEnd; y++) {
+        for (let x = xStart; x < xEnd; x++) {
+          const idx = y * sw + x;
+          diffSum += Math.abs(gray[idx] - prev[idx]);
+          count++;
+        }
+      }
+      const meanDiff = count > 0 ? diffSum / count : 0;
+      setLastMotionScore(Number(meanDiff.toFixed(1)));
+
+      const now = Date.now();
+      if (meanDiff >= motionThreshold) {
+        setMotionPassedFrames((n) => n + 1);
+        if (dwellStartRef.current === null) dwellStartRef.current = now;
+        const dwellMs = now - dwellStartRef.current;
+        const cooldownElapsed = now - lastTriggerRef.current >= cooldownSec * 1000;
+
+        if (dwellMs >= minDwellSec * 1000 && cooldownElapsed) {
+          lastTriggerRef.current = now;
+          dwellStartRef.current = null;
+          const snap = captureSnapshotDataUrl();
+          if (snap) {
+            const incId = `live-${now}`;
+            const dwellSec = Number((dwellMs / 1000).toFixed(1));
+            const newIncident: LiveIncident = {
+              id: incId,
+              capturedAt: new Date().toLocaleTimeString(),
+              motionScore: Number(meanDiff.toFixed(1)),
+              dwellSeconds: dwellSec,
+              snapshotDataUrl: snap,
+              triggerReason: `motion_in_zone (${dwellSec}s dwell, diff=${meanDiff.toFixed(1)})`,
+              reviewStatus: "needs_review",
+            };
+            setIncidents((prevList) => [newIncident, ...prevList].slice(0, 12));
+          }
+        }
+      } else {
+        dwellStartRef.current = null;
+      }
+    }, 500);
+
+    return () => window.clearInterval(interval);
+  }, [active, zone, motionThreshold, minDwellSec, cooldownSec, captureSnapshotDataUrl]);
+
+  function handleManualCapture() {
+    const snap = captureSnapshotDataUrl();
+    if (!snap) return;
+    const now = Date.now();
+    const incId = `manual-${now}`;
+    const item: LiveIncident = {
+      id: incId,
+      capturedAt: new Date().toLocaleTimeString(),
+      motionScore: lastMotionScore,
+      dwellSeconds: 0,
+      snapshotDataUrl: snap,
+      triggerReason: "manual_snapshot_capture",
+      reviewStatus: "needs_review",
+    };
+    setIncidents((prev) => [item, ...prev].slice(0, 12));
+    void analyzeIncidentWithGemini(incId, snap, item.triggerReason);
+  }
+
+  const skippedFrames = Math.max(0, sampledFrames - motionPassedFrames);
+  const skipPct = sampledFrames > 0 ? Math.round((skippedFrames / sampledFrames) * 100) : 0;
+
+  return (
+    <AppShell
+      title="Live Mac Camera Tester"
+      subtitle="Real webcam feed → Stage 0 Motion Gate → Dwell/Cooldown Dedupe → Real Gemini 2.5 Flash VLM"
+      actions={
+        active ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleManualCapture}
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              Capture & Analyze (Gemini)
+            </button>
+            <button
+              type="button"
+              onClick={stopCamera}
+              className="inline-flex items-center gap-1.5 rounded-md border border-severity-critical/40 bg-severity-critical/10 px-3 py-1.5 text-xs font-medium text-severity-critical"
+            >
+              <Square className="h-3.5 w-3.5" aria-hidden="true" />
+              Stop Camera
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={startCamera}
+            className="inline-flex items-center gap-1.5 rounded-md bg-ok px-3.5 py-1.5 text-xs font-semibold text-canvas hover:opacity-90"
+          >
+            <Video className="h-4 w-4" aria-hidden="true" />
+            Start Mac Camera
+          </button>
+        )
+      }
+    >
+      <div className="mb-4 rounded-md border border-border bg-surface px-3.5 py-2 text-xs text-inkMuted">
+        <strong className="text-ink">Honest Mode Label:</strong> Browser runs{" "}
+        <code className="font-mono text-ink">Stage 0 Motion-in-Zone</code> frame-diff gating at 2 FPS
+        (not browser-side YOLO). Clicking <strong className="text-ink">Analyze with Gemini</strong>{" "}
+        sends only 1 JPEG snapshot to FastAPI → <code className="font-mono text-ok">gemini-2.5-flash</code>.
+        Nothing leaves your Mac unless you click Analyze.
+      </div>
+
+      {camError ? (
+        <div className="mb-4 rounded-md border border-severity-critical/40 bg-severity-critical/10 px-4 py-3 text-xs text-severity-critical">
+          {camError}
+        </div>
+      ) : null}
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+        {/* Live Video Feed */}
+        <div className="space-y-4">
+          <div className="relative overflow-hidden rounded-lg border border-border bg-[#090B0E]">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="aspect-video w-full object-cover"
+            />
+            {!active ? (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/90 p-6 text-center">
+                <Camera className="h-10 w-10 text-inkMuted" aria-hidden="true" />
+                <p className="mt-3 text-sm font-medium">Mac Camera is off</p>
+                <p className="mt-1 max-w-sm text-xs text-inkMuted">
+                  Click <strong>Start Mac Camera</strong> above and allow browser camera access to
+                  test live motion gating, zone dwell triggers, and Gemini 2.5 Flash analysis.
+                </p>
+              </div>
+            ) : (
+              <div
+                className="pointer-events-none absolute border-2 border-dashed border-severity-critical bg-severity-critical/10"
+                style={{
+                  left: `${zone.x1 * 100}%`,
+                  top: `${zone.y1 * 100}%`,
+                  width: `${(zone.x2 - zone.x1) * 100}%`,
+                  height: `${(zone.y2 - zone.y1) * 100}%`,
+                }}
+              >
+                <span className="inline-block bg-severity-critical/90 px-1.5 py-0.5 font-mono text-[10px] text-white">
+                  Restricted Zone · diff={lastMotionScore}
+                </span>
+              </div>
+            )}
+            <canvas ref={sampleCanvasRef} width={96} height={54} className="hidden" />
+          </div>
+
+          {/* Captured Live Incidents */}
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold">
+              Captured Live Incidents ({incidents.length})
+            </h2>
+            {incidents.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border bg-surface p-6 text-center text-xs text-inkMuted">
+                Start your camera and wave inside the red zone for {minDwellSec}s (or click{" "}
+                <strong>Capture &amp; Analyze</strong>) to create a real snapshot incident.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {incidents.map((inc) => (
+                  <div
+                    key={inc.id}
+                    className="grid gap-4 rounded-lg border border-border bg-surface p-4 md:grid-cols-[220px_1fr]"
+                  >
+                    <img
+                      src={inc.snapshotDataUrl}
+                      alt={`Snapshot captured at ${inc.capturedAt}`}
+                      className="aspect-video w-full rounded border border-border object-cover"
+                    />
+                    <div className="space-y-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono font-semibold text-ink">
+                          {inc.capturedAt} · {inc.triggerReason}
+                        </span>
+                        <span className="rounded border border-border bg-canvas px-2 py-0.5 font-mono text-[10px]">
+                          {inc.reviewStatus}
+                        </span>
+                      </div>
+
+                      {inc.aiResult ? (
+                        <div className="space-y-1.5 rounded-md border border-ok/30 bg-ok/5 p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-ok">
+                            <span>
+                              {inc.aiResult.model_name} · {inc.aiResult.latency_ms}ms ·{" "}
+                              {inc.aiResult.input_tokens}+{inc.aiResult.output_tokens} tok · $
+                              {inc.aiResult.estimated_cost_usd.toFixed(6)}
+                            </span>
+                            <span>
+                              {inc.aiResult.safety_checked ? "safety_ok" : "redacted"}
+                            </span>
+                          </div>
+                          <p className="text-xs text-ink">{inc.aiResult.analysis.summary}</p>
+                          {inc.aiResult.analysis.visible_objects.length > 0 ? (
+                            <p className="text-[11px] text-inkMuted">
+                              <strong className="text-ink">Visible:</strong>{" "}
+                              {inc.aiResult.analysis.visible_objects.join(", ")}
+                            </p>
+                          ) : null}
+                          {inc.aiResult.analysis.uncertainties.length > 0 ? (
+                            <p className="text-[11px] text-inkMuted">
+                              <strong className="text-severity-medium">Uncertainties:</strong>{" "}
+                              {inc.aiResult.analysis.uncertainties.join(" ")}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : inc.aiError ? (
+                        <p className="rounded border border-severity-critical/30 bg-severity-critical/10 px-2.5 py-1.5 text-[11px] text-severity-critical">
+                          {inc.aiError}
+                        </p>
+                      ) : null}
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={inc.aiLoading}
+                          onClick={() =>
+                            analyzeIncidentWithGemini(
+                              inc.id,
+                              inc.snapshotDataUrl,
+                              inc.triggerReason
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 font-medium text-white hover:opacity-90 disabled:opacity-50"
+                        >
+                          {inc.aiLoading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-3.5 w-3.5" />
+                          )}
+                          Analyze with Gemini
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setIncidents((prev) =>
+                              prev.map((x) =>
+                                x.id === inc.id ? { ...x, reviewStatus: "confirmed" } : x
+                              )
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded border border-ok/40 bg-ok/10 px-2.5 py-1 text-ok"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setIncidents((prev) =>
+                              prev.map((x) =>
+                                x.id === inc.id ? { ...x, reviewStatus: "dismissed" } : x
+                              )
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded border border-severity-critical/40 bg-severity-critical/10 px-2.5 py-1 text-severity-critical"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Live Controls & Funnel Counters */}
+        <aside className="space-y-4">
+          <div className="rounded-lg border border-border bg-surface p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
+              Live Motion Gate Funnel
+            </h3>
+            <dl className="mt-3 grid grid-cols-2 gap-2.5 font-mono text-xs">
+              <div className="rounded bg-canvas p-2.5">
+                <dt className="text-[10px] text-inkMuted">Sampled</dt>
+                <dd className="mt-0.5 text-lg font-semibold">{sampledFrames}</dd>
+              </div>
+              <div className="rounded bg-canvas p-2.5">
+                <dt className="text-[10px] text-inkMuted">Motion Passed</dt>
+                <dd className="mt-0.5 text-lg font-semibold text-accent">{motionPassedFrames}</dd>
+              </div>
+              <div className="rounded bg-canvas p-2.5">
+                <dt className="text-[10px] text-inkMuted">Skipped %</dt>
+                <dd className="mt-0.5 text-lg font-semibold text-ok">{skipPct}%</dd>
+              </div>
+              <div className="rounded bg-canvas p-2.5">
+                <dt className="text-[10px] text-inkMuted">Current Diff</dt>
+                <dd className="mt-0.5 text-lg font-semibold">{lastMotionScore}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="space-y-3 rounded-lg border border-border bg-surface p-4 text-xs">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
+              Rule Tuning Controls
+            </h3>
+            <div>
+              <div className="flex justify-between">
+                <label htmlFor="motion-th">Motion Threshold</label>
+                <span className="font-mono">{motionThreshold}</span>
+              </div>
+              <input
+                id="motion-th"
+                type="range"
+                min={3}
+                max={45}
+                value={motionThreshold}
+                onChange={(e) => setMotionThreshold(Number(e.target.value))}
+                className="mt-1 w-full accent-accent"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between">
+                <label htmlFor="dwell-s">Min Dwell (seconds)</label>
+                <span className="font-mono">{minDwellSec}s</span>
+              </div>
+              <input
+                id="dwell-s"
+                type="range"
+                min={0.5}
+                max={5}
+                step={0.5}
+                value={minDwellSec}
+                onChange={(e) => setMinDwellSec(Number(e.target.value))}
+                className="mt-1 w-full accent-accent"
+              />
+            </div>
+            <div>
+              <div className="flex justify-between">
+                <label htmlFor="cooldown-s">Cooldown (seconds)</label>
+                <span className="font-mono">{cooldownSec}s</span>
+              </div>
+              <input
+                id="cooldown-s"
+                type="range"
+                min={3}
+                max={60}
+                value={cooldownSec}
+                onChange={(e) => setCooldownSec(Number(e.target.value))}
+                className="mt-1 w-full accent-accent"
+              />
+            </div>
+
+            <div className="border-t border-border pt-3">
+              <p className="mb-1.5 text-[11px] text-inkMuted">Quick Zone Presets</p>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setZone({ x1: 0.25, y1: 0.2, x2: 0.75, y2: 0.85 })}
+                  className="rounded border border-border bg-canvas px-2 py-1 text-[11px] hover:border-accent"
+                >
+                  Center
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZone({ x1: 0.05, y1: 0.15, x2: 0.48, y2: 0.85 })}
+                  className="rounded border border-border bg-canvas px-2 py-1 text-[11px] hover:border-accent"
+                >
+                  Left Side
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZone({ x1: 0.52, y1: 0.15, x2: 0.95, y2: 0.85 })}
+                  className="rounded border border-border bg-canvas px-2 py-1 text-[11px] hover:border-accent"
+                >
+                  Right Side
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </AppShell>
+  );
+}

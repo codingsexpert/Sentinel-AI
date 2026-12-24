@@ -55,6 +55,12 @@ export default function HomePage() {
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Link
+            href="/live"
+            className="inline-flex items-center gap-2 rounded-md bg-ok px-4 py-2.5 text-sm font-semibold text-canvas transition-opacity hover:opacity-90"
+          >
+            Test Mac Camera Live
+          </Link>
+          <Link
             href="/demo"
             className="inline-flex items-center gap-2 rounded-md bg-ink px-4 py-2.5 text-sm font-medium text-canvas transition-opacity hover:opacity-90"
           >

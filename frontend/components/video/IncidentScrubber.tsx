@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, EyeOff, Pause, Play } from "lucide-react";
 
 export interface ScrubberMarker {
@@ -39,6 +39,14 @@ export function IncidentScrubber({
 }) {
   const [showOverlay, setShowOverlay] = useState(true);
   const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      onSeek(selectedMs + 250 >= durationMs ? 0 : selectedMs + 250);
+    }, 150);
+    return () => window.clearInterval(id);
+  }, [playing, selectedMs, durationMs, onSeek]);
 
   const progressPct = durationMs > 0 ? Math.min(100, (selectedMs / durationMs) * 100) : 0;
   const activeMarker = markers.reduce<ScrubberMarker | null>((best, m) => {
