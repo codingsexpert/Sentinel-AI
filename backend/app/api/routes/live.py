@@ -135,7 +135,7 @@ async def analyze_live_snapshot(
     image_bytes = _decode_and_validate_image(payload.image_base64, payload.mime_type)
 
     if settings.vlm_provider == "gemini" and settings.vlm_api_key:
-        primary_model = settings.vlm_model_name or "gemini-2.5-flash-lite"
+        primary_model = settings.vlm_model_name or "gemini-3.5-flash-lite"
 
         # 1. Two-tier cache: exact SHA-256 + 64-bit perceptual dHash
         exact_key = _response_cache.fingerprint(image_bytes, payload.zone_name, primary_model)
@@ -174,7 +174,7 @@ async def analyze_live_snapshot(
                 trigger_reason=payload.trigger_reason,
                 api_key=settings.vlm_api_key,
                 primary_model=primary_model,
-                escalation_model="gemini-2.5-flash",
+                escalation_model="gemini-3.5-flash",
                 temporal_mode=payload.temporal_mode,
                 allow_escalation=payload.allow_escalation,
             )

@@ -104,7 +104,7 @@ async def test_tiered_routing_escalates_only_on_ambiguous_scene(monkeypatch):
         trigger_reason="clear_test",
         api_key="k",
     )
-    assert called_models == ["gemini-2.5-flash-lite"]
+    assert called_models == ["gemini-3.5-flash-lite"]
     assert res_clear.escalated is False
 
     # Dim lighting -> escalates to gemini-2.5-flash (2 calls)
@@ -116,7 +116,7 @@ async def test_tiered_routing_escalates_only_on_ambiguous_scene(monkeypatch):
         trigger_reason="night_test",
         api_key="k",
     )
-    assert called_models == ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
+    assert called_models == ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
     assert res_dim.escalated is True
     assert res_dim.escalation_reason == "lighting=dim"
 

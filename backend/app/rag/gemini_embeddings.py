@@ -40,7 +40,11 @@ async def embed_text_gemini(
         "outputDimensionality": dimensions,
     }
     client = _get_client()
-    resp = await client.post(url, params={"key": api_key}, json=payload)
+    resp = await client.post(
+        url,
+        headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+        json=payload,
+    )
     if resp.status_code != 200:
         raise RuntimeError(f"Gemini embedding HTTP {resp.status_code}: {resp.text[:250]}")
     values = (resp.json().get("embedding") or {}).get("values") or []
@@ -55,7 +59,7 @@ async def rerank_policy_chunks_gemini(
     candidates: list[dict],
     api_key: str,
     top_k: int = 3,
-    model_name: str = "gemini-2.5-flash-lite",
+    model_name: str = "gemini-3.5-flash-lite",
 ) -> list[dict]:
     """Stage-2 lightweight LLM reranker over Hybrid RRF candidates."""
     if len(candidates) <= 1 or not api_key:
@@ -82,12 +86,15 @@ async def rerank_policy_chunks_gemini(
             "temperature": 0.0,
             "responseMimeType": "application/json",
             "maxOutputTokens": 120,
-            "thinkingConfig": {"thinkingBudget": 0},
         },
     }
     try:
         client = _get_client()
-        resp = await client.post(url, params={"key": api_key}, json=payload)
+        resp = await client.post(
+            url,
+            headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+            json=payload,
+        )
         if resp.status_code != 200:
             return candidates[:top_k]
         parts = (

@@ -39,7 +39,7 @@ const SECTIONS = [
 ];
 
 const SUMMARY = [
-  { label: "Analysis Model", value: "Gemini 2.5 Flash-Lite" },
+  { label: "Analysis Model", value: "Gemini 3.5 Flash-Lite" },
   { label: "Daily Spend Cap", value: "$0.25 / day" },
   { label: "Snapshot Cache", value: "120s TTL (SHA-256)" },
   { label: "Evidence Storage", value: "Private Bucket" },

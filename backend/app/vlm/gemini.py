@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
-PROMPT_VERSION = "v1.2.0-tiered-temporal"
+PROMPT_VERSION = "v1.3.0-gemini-3.5-tiered"
 
 SYSTEM_INSTRUCTIONS = (
     "Visual triage analyst. Describe ONLY visible facts. "
@@ -29,8 +29,10 @@ TEMPORAL_HINT = (
     "exiting, or static). "
 )
 
-# Published per-1M-token rates (USD): (input, output)
+# Published/tier per-1M-token rates (USD): (input, output)
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
+    "gemini-3.5-flash-lite": (0.10, 0.40),
+    "gemini-3.5-flash": (0.30, 2.50),
     "gemini-2.5-flash-lite": (0.10, 0.40),
     "gemini-flash-lite-latest": (0.10, 0.40),
     "gemini-2.5-flash": (0.30, 2.50),
@@ -108,10 +110,10 @@ async def analyze_snapshot_with_gemini(
     zone_name: str,
     trigger_reason: str,
     api_key: str,
-    model_name: str = "gemini-2.5-flash-lite",
+    model_name: str = "gemini-3.5-flash-lite",
     temporal_mode: bool = False,
 ) -> LiveGeminiResult:
-    """Cost-optimized Gemini multimodal REST call (pooled HTTP + zero thinking tokens)."""
+    """Cost-optimized Gemini multimodal REST call (pooled HTTP + header auth)."""
     if not api_key:
         raise RuntimeError("VLM_API_KEY is not configured in backend/.env.")
 
@@ -124,7 +126,7 @@ async def analyze_snapshot_with_gemini(
     gen_config: dict = {
         "temperature": 0.1,
         "responseMimeType": "application/json",
-        "maxOutputTokens": 340,
+        "maxOutputTokens": 450,
     }
     if "2.5-flash" in model_name:
         gen_config["thinkingConfig"] = {"thinkingBudget": 0}
@@ -149,7 +151,11 @@ async def analyze_snapshot_with_gemini(
 
     t0 = time.perf_counter()
     client = _get_client()
-    response = await client.post(url, params={"key": api_key}, json=payload)
+    response = await client.post(
+        url,
+        headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+        json=payload,
+    )
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
     if response.status_code != 200:
@@ -187,8 +193,8 @@ async def analyze_snapshot_tiered(
     zone_name: str,
     trigger_reason: str,
     api_key: str,
-    primary_model: str = "gemini-2.5-flash-lite",
-    escalation_model: str = "gemini-2.5-flash",
+    primary_model: str = "gemini-3.5-flash-lite",
+    escalation_model: str = "gemini-3.5-flash",
     temporal_mode: bool = False,
     allow_escalation: bool = True,
 ) -> LiveGeminiResult:

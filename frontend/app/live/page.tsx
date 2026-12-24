@@ -487,7 +487,7 @@ export default function LiveCameraPage() {
                 <p className="mt-3.5 text-sm font-semibold">Mac Camera is off</p>
                 <p className="mt-1 max-w-sm text-xs leading-relaxed text-inkMuted">
                   Allow browser camera access to test live motion gating, zone dwell triggers, and{" "}
-                  <strong>Gemini 2.5 Flash-Lite</strong> snapshot analysis.
+                  <strong>Gemini 3.5 Flash-Lite</strong> snapshot analysis.
                 </p>
                 <button
                   type="button"
