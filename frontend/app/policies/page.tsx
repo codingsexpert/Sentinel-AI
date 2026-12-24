@@ -76,13 +76,12 @@ export default function PoliciesPage() {
 
   return (
     <AppShell
-      title="Policies & Hybrid RAG Playground"
-      subtitle="Phase 5 — Compare Vector vs Full-Text (tsvector) vs Reciprocal Rank Fusion (RRF)"
+      title="Policies & Hybrid Search"
+      subtitle="Compare semantic, keyword, and Reciprocal Rank Fusion (RRF) policy retrieval"
     >
-      <div className="mb-4 rounded-md border border-severity-medium/30 bg-severity-medium/10 px-3 py-2 text-xs text-severity-medium">
-        Interactive client preview using 3 sample SOPs. Production retrieval runs inside Supabase
-        Postgres via <code className="font-mono">match_policy_chunks_hybrid</code> RPC (HNSW + GIN
-        + RRF), strictly isolated by <code className="font-mono">organization_id</code>.
+      <div className="mb-4 rounded-md border border-border bg-surface px-3.5 py-2 text-xs text-inkMuted">
+        Sample SOP corpus — hybrid ranking blends semantic similarity with exact policy-code and
+        schedule matching.
       </div>
 
       <div className="mb-5 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-3">

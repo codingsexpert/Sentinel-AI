@@ -24,9 +24,7 @@ export default function LoginPage() {
     setError(null);
     setStatus(null);
     if (!configured) {
-      setError(
-        "Supabase env vars are not configured yet. Add them in frontend/.env.local to sign in."
-      );
+      setError("Authentication is not enabled for this workspace yet.");
       return;
     }
 

@@ -124,12 +124,9 @@ export default function CamerasPage() {
 
   return (
     <AppShell
-      title="Cameras & Interactive Zone Drawer"
-      subtitle="Phase 2 — Camera config, magic-byte upload validation, and normalized polygon/tripwire authoring"
+      title="Cameras & Zone Editor"
+      subtitle="Register cameras, validate video uploads, and draw restricted zones or tripwires"
     >
-      <div className="mb-4 rounded-md border border-severity-medium/30 bg-severity-medium/10 px-3 py-2 text-xs text-severity-medium">
-        Local preview mode: changes persist in browser memory until Supabase env vars are connected.
-      </div>
 
       <div className="grid gap-6 lg:grid-cols-[290px_1fr]">
         <div className="space-y-4">

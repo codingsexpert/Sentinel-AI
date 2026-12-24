@@ -362,11 +362,9 @@ export default function LiveCameraPage() {
       }
     >
       <div className="mb-4 rounded-md border border-border bg-surface px-3.5 py-2 text-xs text-inkMuted">
-        <strong className="text-ink">Honest Mode Label:</strong> Browser runs{" "}
-        <code className="font-mono text-ink">Stage 0 Motion-in-Zone</code> frame-diff gating at 2 FPS
-        (not browser-side YOLO). Clicking <strong className="text-ink">Analyze with Gemini</strong>{" "}
-        sends only 1 JPEG snapshot to FastAPI → <code className="font-mono text-ok">gemini-2.5-flash</code>.
-        Nothing leaves your Mac unless you click Analyze.
+        Motion-in-zone checks run locally in your browser at 2 FPS. Clicking{" "}
+        <strong className="text-ink">Analyze with Gemini</strong> sends only 1 compressed snapshot
+        for visual analysis.
       </div>
 
       {camError ? (

@@ -67,9 +67,8 @@ export default function IncidentsPage() {
         <ShieldAlert className="mx-auto h-7 w-7 text-inkMuted" aria-hidden="true" />
         <h2 className="mt-3 text-sm font-semibold">No live organization incidents yet</h2>
         <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-inkMuted">
-          Live detections will populate here once Supabase credentials are configured and an
-          uploaded clip finishes Stage 0–2 processing. No synthetic events are mixed into the live
-          queue.
+          Incidents captured from your live camera or uploaded video clips will appear here for
+          review, confirmation, or dismissal.
         </p>
         <Link
           href="/demo"

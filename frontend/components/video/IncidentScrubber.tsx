@@ -127,7 +127,7 @@ export function IncidentScrubber({
 
         {isDemo ? (
           <span className="absolute right-3 top-3 rounded border border-severity-medium/40 bg-severity-medium/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-severity-medium">
-            DEMO DATA · is_demo=true
+            DEMO WALKTHROUGH
           </span>
         ) : null}
       </div>

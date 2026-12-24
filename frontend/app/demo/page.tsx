@@ -50,9 +50,9 @@ export default function DemoPage() {
       <div className="mb-5 flex flex-wrap items-center gap-2 rounded-lg border border-severity-medium/40 bg-severity-medium/10 px-4 py-2.5 text-xs text-severity-medium">
         <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>
-          <strong>SYNTHETIC DEMO MODE (`is_demo=true`):</strong> Illustrative warehouse scenario
-          demonstrating SentinelAI&apos;s timeline scrubber, cost funnel, grounding citations, and
-          human review flow. Not a live CCTV detection.
+          <strong>Demo Walkthrough:</strong> Illustrative warehouse incident showcasing the event
+          timeline scrubber, cost funnel, policy citations, and human review flow — not a live CCTV
+          detection.
         </span>
       </div>
 

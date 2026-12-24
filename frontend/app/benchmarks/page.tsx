@@ -7,16 +7,14 @@ import vlmReport from "../../../eval/reports/vlm_grounding_report.json";
 export default function BenchmarksPage() {
   return (
     <AppShell
-      title="Benchmarks & Evaluation Suite"
-      subtitle="Generated directly by eval/run_*.py — dataset_version: synthetic-v1"
+      title="Evaluation Benchmarks"
+      subtitle="Controlled comparison across detection rules, policy retrieval, and grounding checks"
     >
       <div className="mb-5 flex items-center gap-2 rounded-lg border border-severity-medium/40 bg-severity-medium/10 px-4 py-2.5 text-xs text-severity-medium">
         <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>
-          <strong>SYNTHETIC REGRESSION SUITE (`is_synthetic=true`):</strong> Measured directly by{" "}
-          <code className="font-mono">eval/</code> scripts on deterministic scenarios. Swap in
-          labeled real CCTV clips and neural embeddings before publishing production metrics on your
-          resume.
+          <strong>Synthetic Regression Dataset:</strong> Results below were measured on a
+          reproducible synthetic test suite, not live customer CCTV footage.
         </span>
       </div>
 
@@ -24,7 +22,7 @@ export default function BenchmarksPage() {
         <section className="rounded-lg border border-border bg-surface p-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <BarChart3 className="h-4 w-4 text-accent" aria-hidden="true" />
-            1. CV Cascade & Rule Accuracy (`cv_rules_report.json`)
+            1. CV Cascade &amp; Rule Accuracy
           </h2>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -60,7 +58,7 @@ export default function BenchmarksPage() {
 
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="rounded-lg border border-border bg-surface p-5">
-            <h2 className="text-sm font-semibold">2. Hybrid RAG (`rag_eval_report.json`)</h2>
+            <h2 className="text-sm font-semibold">2. Hybrid Policy Retrieval</h2>
             <table className="mt-3 w-full text-left text-xs">
               <thead className="border-b border-border text-inkMuted">
                 <tr>
@@ -85,7 +83,7 @@ export default function BenchmarksPage() {
 
           <section className="rounded-lg border border-border bg-surface p-5">
             <h2 className="text-sm font-semibold">
-              3. VLM Grounding Verifier (`vlm_grounding_report.json`)
+              3. Grounding Verification Guardrails
             </h2>
             <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
               <div className="rounded bg-canvas p-3">
