@@ -44,10 +44,10 @@ export default function IncidentsPage() {
           className="rounded-md border border-border bg-canvas px-2.5 py-1.5 text-xs outline-none focus:border-accent"
           aria-label="Filter by status"
         >
-          <option value="all">All statuses</option>
-          <option value="needs_review">needs_review</option>
-          <option value="confirmed">confirmed</option>
-          <option value="dismissed">dismissed</option>
+          <option value="all">All Statuses</option>
+          <option value="needs_review">Needs Review</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="dismissed">Dismissed</option>
         </select>
         <select
           value={severityFilter}
@@ -55,11 +55,11 @@ export default function IncidentsPage() {
           className="rounded-md border border-border bg-canvas px-2.5 py-1.5 text-xs outline-none focus:border-accent"
           aria-label="Filter by severity"
         >
-          <option value="all">All severities</option>
-          <option value="low">low</option>
-          <option value="medium">medium</option>
-          <option value="high">high</option>
-          <option value="critical">critical</option>
+          <option value="all">All Severities</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+          <option value="critical">Critical</option>
         </select>
       </div>
 

@@ -294,10 +294,22 @@ export function ZoneDrawer({
             type="button"
             onClick={() => setPoints((prev) => prev.slice(0, -1))}
             disabled={points.length === 0}
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-surfaceAlt px-2.5 py-1.5 text-xs disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-surfaceAlt px-2.5 py-1.5 text-xs transition-colors hover:bg-border/60 disabled:opacity-40"
           >
             <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
             Undo
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPoints([]);
+              setError(null);
+            }}
+            disabled={points.length === 0}
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-surfaceAlt px-2.5 py-1.5 text-xs text-inkMuted transition-colors hover:bg-border/60 hover:text-ink disabled:opacity-40"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Clear
           </button>
           <button
             type="button"
@@ -322,7 +334,7 @@ export function ZoneDrawer({
           width={800}
           height={450}
           onClick={handleCanvasClick}
-          className="aspect-video w-full cursor-crosshair"
+          className="block h-auto w-full cursor-crosshair"
         />
         <div className="flex items-center justify-between border-t border-border bg-surfaceAlt/50 px-3 py-1.5 font-mono text-[11px] text-inkMuted">
           <span>{frameLabel}</span>

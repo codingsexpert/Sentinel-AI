@@ -136,11 +136,11 @@ export default function CamerasPage() {
             </h2>
             <ul className="mt-3 space-y-1.5">
               {cameras.map((cam) => (
-                <li key={cam.id}>
+                <li key={cam.id} className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setSelectedId(cam.id)}
-                    className={`flex w-full items-start gap-2.5 rounded-md border px-3 py-2 text-left transition-colors ${
+                    className={`flex min-w-0 flex-1 items-start gap-2.5 rounded-md border px-3 py-2 text-left transition-colors ${
                       cam.id === selectedCamera.id
                         ? "border-accent bg-accent/10"
                         : "border-border bg-canvas/40 hover:bg-surfaceAlt"
@@ -149,7 +149,7 @@ export default function CamerasPage() {
                     <Camera className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
                     <div className="min-w-0">
                       <p className="truncate text-xs font-medium">{cam.name}</p>
-                      <p className="text-[11px] text-inkMuted">
+                      <p className="text-[11px] capitalize text-inkMuted">
                         {cam.location} · {cam.sourceType}
                       </p>
                     </div>

@@ -9,3 +9,33 @@
 body {
   @apply bg-canvas text-ink antialiased;
 }
+
+/* Crisp focus rings for keyboard accessibility */
+*:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+/* Subtle dark scrollbars on macOS / Chrome */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b0d10;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #252c36;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+/* Consistent dark range sliders */
+input[type="range"] {
+  accent-color: #3b82f6;
+}

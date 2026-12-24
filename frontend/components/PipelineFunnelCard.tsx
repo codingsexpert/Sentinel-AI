@@ -11,64 +11,61 @@ export interface FunnelMetrics {
   estimated_cost_usd: number;
 }
 
+function pctOf(value: number, total: number): number {
+  if (total <= 0 || value <= 0) return 0;
+  return Math.max(4, Math.min(100, Math.round((value / total) * 100)));
+}
+
 export function PipelineFunnelCard({ metrics }: { metrics: FunnelMetrics }) {
-  const skipPct =
-    metrics.total_sampled_frames > 0
-      ? Math.round((metrics.motion_skipped_frames / metrics.total_sampled_frames) * 100)
-      : 0;
+  const total = metrics.total_sampled_frames;
+  const skipPct = total > 0 ? Math.round((metrics.motion_skipped_frames / total) * 100) : 0;
 
   const stages = [
     {
       label: "Sampled Frames",
       value: metrics.total_sampled_frames,
       icon: Layers,
-      barPct: 100,
+      barPct: pctOf(metrics.total_sampled_frames, total),
       color: "bg-slate-400",
     },
     {
-      label: "Motion-Passed (YOLO)",
+      label: "Motion-Passed Frames",
       value: metrics.motion_passed_frames,
       icon: Filter,
-      barPct:
-        metrics.total_sampled_frames > 0
-          ? Math.max(8, Math.round((metrics.motion_passed_frames / metrics.total_sampled_frames) * 100))
-          : 0,
+      barPct: pctOf(metrics.motion_passed_frames, total),
       color: "bg-accent",
     },
     {
-      label: "Raw Frame Hits",
+      label: "Raw Rule Hits",
       value: metrics.candidate_events_raw,
       icon: Cpu,
-      barPct:
-        metrics.total_sampled_frames > 0
-          ? Math.max(6, Math.round((metrics.candidate_events_raw / metrics.total_sampled_frames) * 100))
-          : 0,
+      barPct: pctOf(metrics.candidate_events_raw, total),
       color: "bg-severity-medium",
     },
     {
       label: "Deduped Incidents",
       value: metrics.incidents_after_dedupe,
       icon: CheckCircle2,
-      barPct: 10,
+      barPct: pctOf(metrics.incidents_after_dedupe, total),
       color: "bg-ok",
     },
     {
-      label: "VLM Storyboard Calls",
+      label: "VLM Analysis Calls",
       value: metrics.vlm_calls,
       icon: Sparkles,
-      barPct: 6,
+      barPct: pctOf(metrics.vlm_calls, total),
       color: "bg-purple-400",
     },
   ];
 
   return (
     <div className="rounded-lg border border-border bg-surface p-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
-          3-Stage Cascade Funnel
+          Cascade Efficiency
         </h3>
         <span className="rounded-full border border-ok/30 bg-ok/10 px-2 py-0.5 font-mono text-[11px] text-ok">
-          {skipPct}% static frames skipped
+          {skipPct}% skipped
         </span>
       </div>
 
@@ -77,13 +74,16 @@ export function PipelineFunnelCard({ metrics }: { metrics: FunnelMetrics }) {
           <div key={label}>
             <div className="flex items-center justify-between text-xs">
               <span className="flex items-center gap-1.5 text-inkMuted">
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {label}
               </span>
               <span className="font-mono font-medium text-ink">{value}</span>
             </div>
             <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surfaceAlt">
-              <div className={`h-full rounded-full ${color}`} style={{ width: `${barPct}%` }} />
+              <div
+                className={`h-full rounded-full transition-all ${color}`}
+                style={{ width: `${barPct}%` }}
+              />
             </div>
           </div>
         ))}

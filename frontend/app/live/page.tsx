@@ -109,7 +109,7 @@ export default function LiveCameraPage() {
     prevGrayRef.current = null;
     dwellStartRef.current = null;
     setActive(false);
-  }, [refreshCostStats]);
+  }, []);
 
   useEffect(() => {
     return () => stopCamera();
@@ -157,7 +157,12 @@ export default function LiveCameraPage() {
     canvas.height = Math.round((video.videoHeight / video.videoWidth) * 512) || 288;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
+    // Mirror horizontal draw to match Mac FaceTime preview
+    ctx.save();
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
 
     // Burn in restricted zone rectangle + UTC timestamp (evidence integrity)
     ctx.strokeStyle = "#EF4444";
@@ -229,7 +234,12 @@ export default function LiveCameraPage() {
 
       const sw = sample.width;
       const sh = sample.height;
+      // Mirror horizontally to match preview & zone overlay
+      ctx.save();
+      ctx.translate(sw, 0);
+      ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0, sw, sh);
+      ctx.restore();
       const img = ctx.getImageData(0, 0, sw, sh).data;
       const len = sw * sh;
       // Double-buffer reusable TypedArrays to eliminate 2 FPS GC allocation churn
@@ -327,8 +337,8 @@ export default function LiveCameraPage() {
 
   return (
     <AppShell
-      title="Live Mac Camera Tester"
-      subtitle="Real webcam feed → Stage 0 Motion Gate → Dwell/Cooldown Dedupe → Real Gemini 2.5 Flash VLM"
+      title="Live Camera"
+      subtitle="Mac camera feed with motion gating, dwell triggers, and snapshot analysis"
       actions={
         active ? (
           <div className="flex items-center gap-2">
@@ -382,7 +392,7 @@ export default function LiveCameraPage() {
               autoPlay
               playsInline
               muted
-              className="aspect-video w-full object-cover"
+              className="aspect-video w-full -scale-x-100 object-cover"
             />
             {!active ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/90 p-6 text-center">
@@ -438,8 +448,20 @@ export default function LiveCameraPage() {
                         <span className="font-mono font-semibold text-ink">
                           {inc.capturedAt} · {inc.triggerReason}
                         </span>
-                        <span className="rounded border border-border bg-canvas px-2 py-0.5 font-mono text-[10px]">
-                          {inc.reviewStatus}
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                            inc.reviewStatus === "confirmed"
+                              ? "border-ok/40 bg-ok/10 text-ok"
+                              : inc.reviewStatus === "dismissed"
+                                ? "border-severity-critical/40 bg-severity-critical/10 text-severity-critical"
+                                : "border-severity-medium/40 bg-severity-medium/10 text-severity-medium"
+                          }`}
+                        >
+                          {inc.reviewStatus === "confirmed"
+                            ? "Confirmed"
+                            : inc.reviewStatus === "dismissed"
+                              ? "Dismissed"
+                              : "Needs Review"}
                         </span>
                       </div>
 
@@ -453,7 +475,7 @@ export default function LiveCameraPage() {
                               {inc.aiResult.cache_hit ? " · CACHE HIT ($0)" : ""}
                             </span>
                             <span>
-                              {inc.aiResult.safety_checked ? "safety_ok" : "redacted"}
+                              {inc.aiResult.safety_checked ? "Safety Checked" : "Redacted"}
                             </span>
                           </div>
                           <p className="text-xs text-ink">{inc.aiResult.analysis.summary}</p>
@@ -562,13 +584,13 @@ export default function LiveCameraPage() {
                 <div className="flex justify-between">
                   <span>Daily VLM Spend</span>
                   <span className="text-ink">
-                    ${costStats.total_cost_usd.toFixed(5)} / ${costStats.daily_budget_usd.toFixed(2)}
+                    ${costStats.total_cost_usd.toFixed(4)} / ${costStats.daily_budget_usd.toFixed(2)}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span>Cache Hits (Saved)</span>
                   <span className="text-ok">
-                    {costStats.cache_hits} (${costStats.saved_cost_usd.toFixed(5)})
+                    {costStats.cache_hits} (${costStats.saved_cost_usd.toFixed(4)})
                   </span>
                 </div>
               </div>
