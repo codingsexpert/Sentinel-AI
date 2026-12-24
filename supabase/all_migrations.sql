@@ -756,7 +756,7 @@ returns table (
 language sql
 stable
 security invoker
-set search_path = ''
+set search_path = public, extensions
 as $$
   with vec as (
     select
