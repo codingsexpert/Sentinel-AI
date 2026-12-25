@@ -20,7 +20,11 @@ def compute_dhash64(image_bytes: bytes) -> int | None:
     try:
         with Image.open(io.BytesIO(image_bytes)) as img:
             gray = img.convert("L").resize((9, 8), Image.Resampling.BILINEAR)
-            pixels = list(gray.getdata())
+            pixels = (
+                list(gray.get_flattened_data())
+                if hasattr(gray, "get_flattened_data")
+                else list(gray.getdata())
+            )
     except Exception:
         return None
 

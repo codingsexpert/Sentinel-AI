@@ -112,8 +112,9 @@ async def analyze_snapshot_with_gemini(
     api_key: str,
     model_name: str = "gemini-3.5-flash-lite",
     temporal_mode: bool = False,
+    media_resolution: str = "MEDIA_RESOLUTION_LOW",
 ) -> LiveGeminiResult:
-    """Cost-optimized Gemini multimodal REST call (pooled HTTP + header auth)."""
+    """Cost-optimized Gemini multimodal REST call (pooled HTTP + header auth + low media res)."""
     if not api_key:
         raise RuntimeError("VLM_API_KEY is not configured in backend/.env.")
 
@@ -127,6 +128,7 @@ async def analyze_snapshot_with_gemini(
         "temperature": 0.1,
         "responseMimeType": "application/json",
         "maxOutputTokens": 450,
+        "mediaResolution": media_resolution,
     }
     if "2.5-flash" in model_name:
         gen_config["thinkingConfig"] = {"thinkingBudget": 0}
@@ -207,6 +209,7 @@ async def analyze_snapshot_tiered(
         api_key=api_key,
         model_name=primary_model,
         temporal_mode=temporal_mode,
+        media_resolution="MEDIA_RESOLUTION_LOW",
     )
     if not allow_escalation or primary_model == escalation_model:
         return first
@@ -224,6 +227,7 @@ async def analyze_snapshot_tiered(
             api_key=api_key,
             model_name=escalation_model,
             temporal_mode=temporal_mode,
+            media_resolution="MEDIA_RESOLUTION_MEDIUM",
         )
     except Exception:
         # Graceful degradation: return primary flash-lite answer if escalation fails

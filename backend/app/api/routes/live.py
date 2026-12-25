@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import re
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -15,7 +16,9 @@ from app.observability.langfuse_client import (
     emit_trace_and_generation,
     is_langfuse_configured,
 )
+from app.video.roi_crop import crop_zone_with_margin
 from app.vlm.budget import DailyBudgetGuard, VlmResponseCache, compute_dhash64
+from app.vlm.finops import is_within_active_hours
 from app.vlm.gemini import (
     LiveSnapshotAnalysisSchema,
     analyze_snapshot_tiered,
@@ -33,6 +36,13 @@ _FORBIDDEN_RE = re.compile(
 )
 
 
+class ZoneRectPayload(BaseModel):
+    x1: float = Field(ge=0.0, le=1.0)
+    y1: float = Field(ge=0.0, le=1.0)
+    x2: float = Field(ge=0.0, le=1.0)
+    y2: float = Field(ge=0.0, le=1.0)
+
+
 class LiveAnalyzeSnapshotRequest(BaseModel):
     image_base64: str = Field(min_length=20)
     mime_type: Literal["image/jpeg", "image/png"] = "image/jpeg"
@@ -40,6 +50,8 @@ class LiveAnalyzeSnapshotRequest(BaseModel):
     trigger_reason: str = Field(default="manual_capture", min_length=1, max_length=120)
     temporal_mode: bool = False
     allow_escalation: bool = True
+    crop_to_zone: bool = False
+    zone_rect: ZoneRectPayload | None = None
 
 
 class LiveAnalyzeSnapshotResponse(BaseModel):
@@ -52,6 +64,9 @@ class LiveAnalyzeSnapshotResponse(BaseModel):
     cache_hit_kind: Literal["exact", "perceptual"] | None = None
     escalated: bool = False
     escalation_reason: str | None = None
+    schedule_skipped: bool = False
+    roi_cropped: bool = False
+    media_resolution: str | None = None
     langfuse_trace_id: str | None = None
     input_tokens: int
     output_tokens: int
@@ -133,6 +148,58 @@ async def analyze_live_snapshot(
     _live_limiter.check("live-global")
     _budget_guard.daily_budget_usd = settings.vlm_daily_budget_usd
     image_bytes = _decode_and_validate_image(payload.image_base64, payload.mime_type)
+    mime_type = payload.mime_type
+
+    # 0. Active-hours schedule gate ($0 outside configured UTC monitoring window)
+    if not is_within_active_hours(
+        datetime.now(UTC),
+        start_hour_utc=settings.vlm_active_start_utc,
+        end_hour_utc=settings.vlm_active_end_utc,
+    ):
+        return LiveAnalyzeSnapshotResponse(
+            provider="schedule_gate",
+            model_name="skipped-outside-active-hours",
+            prompt_version="finops-v1",
+            analysis=LiveSnapshotAnalysisSchema(
+                summary=(
+                    "Skipped VLM analysis outside configured active UTC hours "
+                    f"({settings.vlm_active_start_utc:02d}:00–"
+                    f"{settings.vlm_active_end_utc:02d}:00 UTC)."
+                ),
+                visible_objects=[],
+                observations=["Active-hours schedule gate kept VLM spend at $0."],
+                uncertainties=[],
+                scene_lighting="unknown",
+                recommended_review="no_action_needed",
+            ),
+            safety_checked=True,
+            schedule_skipped=True,
+            input_tokens=0,
+            output_tokens=0,
+            latency_ms=0.0,
+            estimated_cost_usd=0.0,
+        )
+
+    # 0b. Optional ROI / Zone cropping (skip for 3-frame temporal storyboard composites)
+    roi_cropped = False
+    if (
+        payload.crop_to_zone
+        and not payload.temporal_mode
+        and payload.zone_rect is not None
+        and payload.zone_rect.x2 > payload.zone_rect.x1
+        and payload.zone_rect.y2 > payload.zone_rect.y1
+    ):
+        cropped_bytes = crop_zone_with_margin(
+            image_bytes,
+            x1=payload.zone_rect.x1,
+            y1=payload.zone_rect.y1,
+            x2=payload.zone_rect.x2,
+            y2=payload.zone_rect.y2,
+        )
+        if cropped_bytes != image_bytes:
+            image_bytes = cropped_bytes
+            mime_type = "image/jpeg"
+            roi_cropped = True
 
     if settings.vlm_provider == "gemini" and settings.vlm_api_key:
         primary_model = settings.vlm_model_name or "gemini-3.5-flash-lite"
@@ -169,7 +236,7 @@ async def analyze_live_snapshot(
         try:
             res = await analyze_snapshot_tiered(
                 image_bytes=image_bytes,
-                mime_type=payload.mime_type,
+                mime_type=mime_type,
                 zone_name=payload.zone_name,
                 trigger_reason=payload.trigger_reason,
                 api_key=settings.vlm_api_key,
@@ -227,6 +294,7 @@ async def analyze_live_snapshot(
             },
         )
 
+        used_media_res = "MEDIA_RESOLUTION_MEDIUM" if res.escalated else "MEDIA_RESOLUTION_LOW"
         resp_dict = {
             "provider": res.provider,
             "model_name": res.model_name,
@@ -235,6 +303,8 @@ async def analyze_live_snapshot(
             "safety_checked": not flagged,
             "escalated": res.escalated,
             "escalation_reason": res.escalation_reason,
+            "roi_cropped": roi_cropped,
+            "media_resolution": used_media_res,
             "langfuse_trace_id": trace_id,
             "input_tokens": res.input_tokens,
             "output_tokens": res.output_tokens,

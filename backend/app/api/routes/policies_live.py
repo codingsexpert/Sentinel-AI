@@ -8,7 +8,11 @@ from pydantic import BaseModel, Field
 
 from app.agents.prompt_guard import scan_prompt_injection
 from app.core.config import Settings, get_settings
-from app.rag.gemini_embeddings import embed_text_gemini, rerank_policy_chunks_gemini
+from app.rag.gemini_embeddings import (
+    embed_text_gemini,
+    rerank_policy_chunks_gemini,
+    should_skip_reranker,
+)
 
 router = APIRouter(prefix="/policies", tags=["hybrid rag live"])
 
@@ -36,7 +40,9 @@ class LiveHybridSearchResult(BaseModel):
 class LiveHybridSearchResponse(BaseModel):
     source: str
     embedding_model: str
+    embedding_cache_hit: bool = False
     reranker_used: bool
+    reranker_skipped_reason: str | None = None
     query_injection_safe: bool
     matched_injection_rules: list[str]
     results: list[LiveHybridSearchResult]
@@ -90,7 +96,7 @@ async def live_hybrid_policy_search(
             org_id = rows[0]["id"]
 
         embed_model = settings.embedding_model or "gemini-embedding-001"
-        query_vec = await embed_text_gemini(
+        query_vec, embed_cache_hit = await embed_text_gemini(
             text=guard.sanitized_text,
             api_key=settings.embedding_api_key,
             model_name=embed_model,
@@ -117,14 +123,23 @@ async def live_hybrid_policy_search(
 
     reranked = candidates[: payload.top_k]
     reranker_used = False
-    if payload.use_reranker and len(candidates) > 1 and settings.vlm_api_key:
-        reranked = await rerank_policy_chunks_gemini(
-            query=guard.sanitized_text,
-            candidates=candidates,
-            api_key=settings.vlm_api_key,
-            top_k=payload.top_k,
-        )
-        reranker_used = True
+    reranker_skipped_reason: str | None = None
+    if payload.use_reranker and settings.vlm_api_key:
+        skip_reason = should_skip_reranker(candidates, dominance_ratio=1.25)
+        if skip_reason is not None:
+            reranker_skipped_reason = skip_reason
+        else:
+            reranked = await rerank_policy_chunks_gemini(
+                query=guard.sanitized_text,
+                candidates=candidates,
+                api_key=settings.vlm_api_key,
+                top_k=payload.top_k,
+            )
+            reranker_used = True
+    elif not payload.use_reranker:
+        reranker_skipped_reason = "disabled_by_request"
+    else:
+        reranker_skipped_reason = "missing_vlm_key"
 
     output: list[LiveHybridSearchResult] = []
     for row in reranked:
@@ -147,7 +162,9 @@ async def live_hybrid_policy_search(
     return LiveHybridSearchResponse(
         source="supabase_hybrid_rpc",
         embedding_model=embed_model,
+        embedding_cache_hit=embed_cache_hit,
         reranker_used=reranker_used,
+        reranker_skipped_reason=reranker_skipped_reason,
         query_injection_safe=guard.is_safe,
         matched_injection_rules=guard.matched_rules,
         results=output,

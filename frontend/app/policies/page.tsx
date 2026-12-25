@@ -26,7 +26,9 @@ interface LiveRagItem {
 
 interface LiveRagResponse {
   embedding_model: string;
+  embedding_cache_hit?: boolean;
   reranker_used: boolean;
+  reranker_skipped_reason?: string | null;
   query_injection_safe: boolean;
   matched_injection_rules: string[];
   results: LiveRagItem[];
@@ -186,9 +188,18 @@ export default function PoliciesPage() {
               <span className="rounded-full border border-border bg-surface px-2 py-0.5 text-inkMuted">
                 {liveResult.embedding_model}
               </span>
+              {liveResult.embedding_cache_hit ? (
+                <span className="rounded-full border border-ok/30 bg-ok/10 px-2 py-0.5 text-ok">
+                  Embed Cache Hit ($0)
+                </span>
+              ) : null}
               {liveResult.reranker_used ? (
                 <span className="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-accent">
                   Stage-2 Reranked
+                </span>
+              ) : liveResult.reranker_skipped_reason ? (
+                <span className="rounded-full border border-ok/30 bg-ok/10 px-2 py-0.5 text-ok">
+                  Rerank Skipped ({liveResult.reranker_skipped_reason})
                 </span>
               ) : null}
               <span

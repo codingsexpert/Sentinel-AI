@@ -1,10 +1,17 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import time
+from collections import OrderedDict
 
 import httpx
 
 _embed_client: httpx.AsyncClient | None = None
+# Bounded LRU TTL cache for normalized query embeddings (zero cost on repeat SOP lookups)
+_embed_cache: OrderedDict[str, tuple[list[float], float]] = OrderedDict()
+_EMBED_CACHE_MAX = 128
+_EMBED_CACHE_TTL_SEC = 600.0
 
 
 def _get_client() -> httpx.AsyncClient:
@@ -24,16 +31,45 @@ async def close_embedding_client() -> None:
         _embed_client = None
 
 
+def clear_embedding_cache() -> None:
+    _embed_cache.clear()
+
+
+def should_skip_reranker(candidates: list[dict], dominance_ratio: float = 1.25) -> str | None:
+    """Skip paid Stage-2 LLM reranker when Stage-1 Hybrid RRF already has a clear winner."""
+    if len(candidates) <= 1:
+        return "single_candidate"
+    top1 = float(candidates[0].get("rrf_score", 0.0))
+    top2 = float(candidates[1].get("rrf_score", 0.0))
+    if top2 <= 0.0 and top1 > 0.0:
+        return "clear_rrf_winner"
+    if top2 > 0.0 and (top1 / top2) >= dominance_ratio:
+        return f"score_gap_{top1 / top2:.2f}x"
+    return None
+
+
 async def embed_text_gemini(
     *,
     text: str,
     api_key: str,
     model_name: str = "gemini-embedding-001",
     dimensions: int = 768,
-) -> list[float]:
-    """Generate a 768-dim neural embedding matching Supabase pgvector vector(768)."""
+) -> tuple[list[float], bool]:
+    """Generate (or return cached) 768-dim neural embedding matching pgvector vector(768).
+
+    Returns (vector, cache_hit).
+    """
     if not api_key:
         raise RuntimeError("EMBEDDING_API_KEY is not configured.")
+
+    normalized = " ".join(text.strip().lower().split())[:6000]
+    cache_key = hashlib.sha256(f"{model_name}|{dimensions}|{normalized}".encode()).hexdigest()
+    now = time.monotonic()
+    cached = _embed_cache.get(cache_key)
+    if cached is not None and now < cached[1]:
+        _embed_cache.move_to_end(cache_key)
+        return cached[0], True
+
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:embedContent"
     payload = {
         "content": {"parts": [{"text": text[:6000]}]},
@@ -50,7 +86,13 @@ async def embed_text_gemini(
     values = (resp.json().get("embedding") or {}).get("values") or []
     if len(values) != dimensions:
         raise RuntimeError(f"Unexpected embedding length {len(values)} (expected {dimensions}).")
-    return [float(v) for v in values]
+    vec = [float(v) for v in values]
+
+    _embed_cache[cache_key] = (vec, now + _EMBED_CACHE_TTL_SEC)
+    _embed_cache.move_to_end(cache_key)
+    while len(_embed_cache) > _EMBED_CACHE_MAX:
+        _embed_cache.popitem(last=False)
+    return vec, False
 
 
 async def rerank_policy_chunks_gemini(

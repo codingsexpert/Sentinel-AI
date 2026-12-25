@@ -110,7 +110,7 @@ async def main() -> None:
             p_res.raise_for_status()
             policy_id = p_res.json()[0]["id"]
 
-            vec = await embed_text_gemini(
+            vec, _ = await embed_text_gemini(
                 text=f"{code} {title}: {content}",
                 api_key=cfg.embedding_api_key,
                 model_name=embed_model,

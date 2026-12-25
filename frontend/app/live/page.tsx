@@ -28,6 +28,9 @@ interface GeminiAnalysis {
   cache_hit_kind?: "exact" | "perceptual" | null;
   escalated?: boolean;
   escalation_reason?: string | null;
+  schedule_skipped?: boolean;
+  roi_cropped?: boolean;
+  media_resolution?: string | null;
   langfuse_trace_id?: string | null;
   input_tokens: number;
   output_tokens: number;
@@ -89,6 +92,7 @@ export default function LiveCameraPage() {
   const [motionThreshold, setMotionThreshold] = useState(14);
   const [minDwellSec, setMinDwellSec] = useState(1.5);
   const [cooldownSec, setCooldownSec] = useState(10);
+  const [cropToZone, setCropToZone] = useState(true);
 
   const [sampledFrames, setSampledFrames] = useState(0);
   const [motionPassedFrames, setMotionPassedFrames] = useState(0);
@@ -328,6 +332,8 @@ export default function LiveCameraPage() {
             trigger_reason: reason,
             temporal_mode: temporalMode,
             allow_escalation: true,
+            crop_to_zone: !temporalMode && cropToZone,
+            zone_rect: zone,
           }),
         });
       const body = await response.json();
@@ -353,7 +359,7 @@ export default function LiveCameraPage() {
         )
       );
     }
-  }, [refreshCostStats]);
+  }, [refreshCostStats, cropToZone, zone]);
 
   // Stage 0 live Motion Gate loop at 2 FPS
   useEffect(() => {
@@ -630,6 +636,10 @@ export default function LiveCameraPage() {
                                 ? ` · ${inc.aiResult.cache_hit_kind === "perceptual" ? "dHash" : "EXACT"} HIT ($0)`
                                 : ""}
                               {inc.aiResult.escalated ? " · ESCALATED" : ""}
+                              {inc.aiResult.roi_cropped ? " · ROI" : ""}
+                              {inc.aiResult.media_resolution === "MEDIA_RESOLUTION_LOW"
+                                ? " · LOW-RES"
+                                : ""}
                             </span>
                             <span>
                               {inc.aiResult.safety_checked ? "Safety Checked" : "Redacted"}
@@ -817,6 +827,22 @@ export default function LiveCameraPage() {
                 onChange={(e) => setCooldownSec(Number(e.target.value))}
                 className="mt-1 w-full accent-accent"
               />
+            </div>
+
+            <div className="border-t border-border pt-3">
+              <label className="flex cursor-pointer items-center justify-between gap-2 text-[11px]">
+                <span className="text-ink">Crop to Zone (ROI)</span>
+                <input
+                  type="checkbox"
+                  checked={cropToZone}
+                  onChange={(e) => setCropToZone(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-accent"
+                />
+              </label>
+              <p className="mt-1 text-[10px] text-inkMuted">
+                Sends only the active zone + 20% margin on single-frame captures to reduce VLM
+                image tokens.
+              </p>
             </div>
 
             <div className="border-t border-border pt-3">
