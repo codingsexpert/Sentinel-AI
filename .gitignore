@@ -42,3 +42,6 @@ frontend/next-env.d.ts
 .vscode/
 .idea/
 *.log
+.vercel
+.env*
+skill.md
