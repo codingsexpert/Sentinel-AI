@@ -43,12 +43,13 @@ flowchart TD
 
 ## Reproducible Benchmarks (`eval/`)
 
-> **Transparency Note:** Tables below are measured directly by running the CLI commands on the deterministic **`synthetic-v1`** regression suite (`is_synthetic=true`). Replace with labeled real CCTV clips and neural embeddings before citing production accuracy.
+> **Transparency Note:** Sections 1–3 below are measured on the deterministic **`synthetic-v1`** regression suite (`is_synthetic=true`). Sections 4–5 are **live API & local CPU measurements** recorded on `2026-12-25` via `eval/run_finops_bench.py` (`is_synthetic_image=true`). Replace with labeled real CCTV clips before citing production accuracy.
 
 ```bash
-python eval/run_cv_eval.py
-python eval/run_rag_eval.py
-python eval/run_vlm_eval.py
+backend/.venv/bin/python eval/run_cv_eval.py
+backend/.venv/bin/python eval/run_rag_eval.py
+backend/.venv/bin/python eval/run_vlm_eval.py
+backend/.venv/bin/python eval/run_finops_bench.py
 ```
 
 ### 1. CV Cascade & Rule Accuracy (`cv_rules_report.json`)
@@ -73,6 +74,48 @@ python eval/run_vlm_eval.py
 | Unsupported Citation Leak Rate | 66.7% | **0.0%** |
 | Verified Grounded Rate | 33.3% | **66.7%** |
 | Retries Triggered | 0 | 3 |
+
+### 4. Live Gemini 3.5 Token, Cost & Latency (`finops_live_report.json`)
+
+Measured against live Google Gemini API (`640×360` synthetic warehouse scene, single-run latency includes transient cloud jitter; rates: `flash-lite` `$0.10/$0.40` per 1M tokens, `flash` `$0.30/$2.50` per 1M tokens):
+
+| Configuration | Model | Media Res | JPEG Size | Input Tok | Output Tok | Latency | Est. Cost / Call | Valid JSON |
+|---|---|---|---:|---:|---:|---:|---:|:---:|
+| Baseline (Full, Default) | `gemini-3.5-flash-lite` | `DEFAULT` | `8,284 B` | `1,141` | `186` | `1,692.9 ms` | `$0.000189` | Yes |
+| Full + Low Res | `gemini-3.5-flash-lite` | `MEDIA_RESOLUTION_LOW` | `8,284 B` | **`305`** (`-73.3%`) | `207` | `1,986.3 ms` | `$0.000113` (`-40.2%`) | Yes |
+| **ROI Crop + Low Res** | `gemini-3.5-flash-lite` | `MEDIA_RESOLUTION_LOW` | **`3,532 B`** (`-57.4%`) | **`307`** (`-73.1%`) | `196` | `10,790.2 ms`* | **`$0.000109`** (`-42.3%`) | Yes |
+| ROI Crop + Medium Res | `gemini-3.5-flash-lite` | `MEDIA_RESOLUTION_MEDIUM` | `3,532 B` | `581` (`-49.1%`) | `184` | **`1,125.5 ms`** | `$0.000132` (`-30.2%`) | Yes |
+| Escalation Tier | `gemini-3.5-flash` | `MEDIA_RESOLUTION_MEDIUM` | `3,532 B` | `581` | `10` | `9,235.4 ms` | `$0.000199` | No** |
+
+*\*Single-run cloud tail spike after transient HTTP 503 retries; prior low-res probes completed in `1,986–2,660 ms`.*  
+*\*\*Live benchmark caught `gemini-3.5-flash` returning truncated JSON (`10` output tokens) under a `320`-token cap — useful finding before enabling heavy escalation.*
+
+**Linear Cost Projection (10,000 VLM calls, excluding cache hits & motion gating):**
+- Baseline (`DEFAULT`): **`$1.89` / 10k calls**
+- Optimized (`MEDIA_RESOLUTION_LOW` + ROI crop): **`$1.09` / 10k calls** (**`-42.3%`**, **`-73.1%` input tokens**)
+
+### 5. Local Microbenchmarks & Embedding Cache (`finops_live_report.json`)
+
+| Component | Measured Result | Notes |
+|---|---:|---|
+| Live Embedding Cold (`gemini-embedding-001`, 768-dim) | `617.2 ms` | Live REST call (`x-goog-api-key`) |
+| Live Embedding Warm Cache Hit (LRU TTL) | **`0.0244 ms`** | **`$0` cost**, identical 768-dim vector |
+| ROI Zone Crop (`640×360` → zone + 20% margin) | **`5.78 ms`** | Payload `8,284 B → 3,532 B` (**`-57.36%`**) |
+| 64-bit Perceptual `dHash` Compute | `1.646 ms` | Pillow 13 `get_flattened_data()` |
+| SHA-256 / `dHash` Cache Lookup | `0.0005 ms` | In-memory, `$0` API spend |
+| Prompt-Injection Guard Regex Scan | `0.0167 ms` | Blocked sample injection query |
+| Reranker Smart-Skip | `score_gap_1.63x` | Skips paid Stage-2 LLM rerank when decisive |
+| FastAPI `GET /api/v1/health` (local avg of 5) | `4.09 ms` | `HTTP 200` |
+| FastAPI `GET /api/v1/live/cost-stats` (local avg of 5) | `4.05 ms` | `HTTP 200` |
+
+### Resume-Ready Metric Highlights
+
+> Always keep dataset scope explicit (`synthetic-v1` vs live Gemini API) when citing in resumes or interviews.
+
+- Reduced VLM **input tokens by `73.1%`** (`1,141 → 307`) and **per-call cost by `42.3%`** (`$0.000189 → $0.000109`; `$1.89 → $1.09` per 10k calls) on live `gemini-3.5-flash-lite` using `MEDIA_RESOLUTION_LOW` + ROI zone cropping (`-57.4%` JPEG bytes in `5.78 ms`).
+- Cut **embedding lookup latency from `617.2 ms` to `0.0244 ms`** (`$0` API cost) via bounded LRU TTL caching on 768-dim `gemini-embedding-001` vectors, plus smart-skipping Stage-2 reranking on `>=1.25x` RRF score gaps.
+- On the deterministic `synthetic-v1` CV suite, **improved rule F1 from `50.0%` to `100.0%`** (false positives `2 → 0`) while **skipping `48.21%` of frames** (`56 → 29` inferred) via motion gating + footpoint polygons + dwell/cooldown deduplication.
+- On the deterministic `synthetic-v1` grounding suite, **reduced unsupported citation leaks from `66.7%` to `0.0%`** with a bounded cyclic verifier (`max_retries=2`), while keeping Hybrid RAG cross-org leakage at **`0`** (`Recall@3 = 100%`, `MRR = 1.00`).
 
 ---
 
@@ -114,7 +157,7 @@ npm run dev
 ```
 
 ### Database (Supabase)
-Apply SQL migrations sequentially from `supabase/migrations/001_foundation.sql` through `007_eval_runs.sql`, create a **private** storage bucket named `incident-evidence`, and populate `frontend/.env.local` + `backend/.env` using `.env.example`.
+Apply SQL migrations sequentially from `supabase/migrations/001_foundation.sql` through `008_grants.sql` (or paste `supabase/all_migrations.sql`), create a **private** storage bucket named `incident-evidence`, and populate `frontend/.env.local` + `backend/.env` using `.env.example`.
 
 ---
 

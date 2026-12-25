@@ -1,0 +1,105 @@
+{
+  "eval_type": "finops_live_benchmark",
+  "measured_at_utc": "2026-12-25T09:51:26.824921+00:00",
+  "is_synthetic_image": true,
+  "local_microbenchmarks": {
+    "roi_crop_640x360_to_zone_ms": 5.78,
+    "full_jpeg_bytes": 8284,
+    "roi_cropped_jpeg_bytes": 3532,
+    "roi_bytes_reduction_pct": 57.36,
+    "dhash64_compute_ms": 1.646,
+    "cache_lookup_ms": 0.0005,
+    "cache_hit_verified": true,
+    "prompt_guard_scan_ms": 0.0167,
+    "prompt_guard_flagged_sample": true,
+    "reranker_smart_skip_sample": "score_gap_1.63x"
+  },
+  "vlm_live_runs": [
+    {
+      "ok": true,
+      "model": "gemini-3.5-flash-lite",
+      "media_resolution": "DEFAULT",
+      "image_bytes": 8284,
+      "input_tokens": 1141,
+      "output_tokens": 186,
+      "latency_ms": 1692.91,
+      "estimated_cost_usd": 0.000189,
+      "valid_json": true,
+      "label": "baseline_full_default_res"
+    },
+    {
+      "ok": true,
+      "model": "gemini-3.5-flash-lite",
+      "media_resolution": "MEDIA_RESOLUTION_LOW",
+      "image_bytes": 8284,
+      "input_tokens": 305,
+      "output_tokens": 207,
+      "latency_ms": 1986.33,
+      "estimated_cost_usd": 0.000113,
+      "valid_json": true,
+      "label": "flash_lite_full_low_res"
+    },
+    {
+      "ok": true,
+      "model": "gemini-3.5-flash-lite",
+      "media_resolution": "MEDIA_RESOLUTION_LOW",
+      "image_bytes": 3532,
+      "input_tokens": 307,
+      "output_tokens": 196,
+      "latency_ms": 10790.22,
+      "estimated_cost_usd": 0.000109,
+      "valid_json": true,
+      "label": "flash_lite_roi_low_res"
+    },
+    {
+      "ok": true,
+      "model": "gemini-3.5-flash-lite",
+      "media_resolution": "MEDIA_RESOLUTION_MEDIUM",
+      "image_bytes": 3532,
+      "input_tokens": 581,
+      "output_tokens": 184,
+      "latency_ms": 1125.52,
+      "estimated_cost_usd": 0.000132,
+      "valid_json": true,
+      "label": "flash_lite_roi_med_res"
+    },
+    {
+      "ok": true,
+      "model": "gemini-3.5-flash",
+      "media_resolution": "MEDIA_RESOLUTION_MEDIUM",
+      "image_bytes": 3532,
+      "input_tokens": 581,
+      "output_tokens": 10,
+      "latency_ms": 9235.43,
+      "estimated_cost_usd": 0.000199,
+      "valid_json": false,
+      "label": "flash_escalation_med_res"
+    }
+  ],
+  "savings_summary": {
+    "compared_label": "flash_lite_roi_low_res",
+    "input_token_reduction_pct": 73.1,
+    "cost_reduction_pct": 42.3,
+    "latency_reduction_pct": -537.4,
+    "projected_10k_calls_baseline_usd": 1.89,
+    "projected_10k_calls_optimized_usd": 1.09,
+    "note": "Linear projection from measured single-call token cost; excludes cache hits & motion gating."
+  },
+  "embedding_benchmark": {
+    "configured": true,
+    "model": "gemini-embedding-001",
+    "dimensions": 768,
+    "cold_latency_ms": 617.2,
+    "cold_cache_hit": false,
+    "warm_cache_latency_ms": 0.0244,
+    "warm_cache_hit": true,
+    "vectors_identical": true
+  },
+  "api_local_latency": {
+    "reachable": true,
+    "health_ms": 4.09,
+    "health_ms_status": 200,
+    "cost_stats_ms": 4.05,
+    "cost_stats_ms_status": 200
+  }
+}
