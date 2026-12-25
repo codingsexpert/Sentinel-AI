@@ -57,6 +57,15 @@ class Settings(BaseSettings):
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = ""
+    langfuse_prompt_name: str = "sentinelai-triage-system"
+
+    # Optional AI Infrastructure (Serverless HTTP — zero Docker)
+    upstash_redis_rest_url: str = ""
+    upstash_redis_rest_token: str = ""
+    qstash_url: str = ""
+    qstash_token: str = ""
+    ai_gateway_base_url: str = ""
+    ai_gateway_api_key: str = ""
 
     @field_validator("api_prefix")
     @classmethod

@@ -1,0 +1,87 @@
+name: CI & LLMOps Eval Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-and-evals:
+    name: Backend Tests & Golden Eval Gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.12"
+
+      - name: Install backend & dev dependencies
+        run: |
+          uv venv .venv
+          uv pip install --python .venv/bin/python -e ".[dev]"
+
+      - name: Ruff lint
+        run: .venv/bin/ruff check .
+
+      - name: Pytest suite
+        run: .venv/bin/pytest -v
+
+      - name: Run Golden Evaluation Gate (CV, Hybrid RAG, VLM Grounding)
+        working-directory: .
+        run: |
+          backend/.venv/bin/python eval/run_cv_eval.py
+          backend/.venv/bin/python eval/run_rag_eval.py
+          backend/.venv/bin/python eval/run_vlm_eval.py
+          backend/.venv/bin/python - <<'EOF'
+          import json
+          from pathlib import Path
+
+          cv = json.loads(Path("eval/reports/cv_rules_report.json").read_text())
+          rag = json.loads(Path("eval/reports/rag_eval_report.json").read_text())
+          vlm = json.loads(Path("eval/reports/vlm_grounding_report.json").read_text())
+
+          sentinel_cv = next(r for r in cv["results"] if "sentinelai" in r["config"])
+          assert sentinel_cv["f1"] >= 0.90, f"CV F1 regression: {sentinel_cv['f1']}"
+          assert sentinel_cv["motion_skip_rate_pct"] >= 30.0, "Motion skip regression"
+
+          hybrid_rag = next(r for r in rag["results"] if r["mode"] == "hybrid")
+          assert hybrid_rag["recall_at_3"] >= 0.90, f"RAG Recall@3 regression: {hybrid_rag['recall_at_3']}"
+          assert hybrid_rag["cross_org_leakage_count"] == 0, "Cross-org leakage detected!"
+
+          assert vlm["sentinelai_unsupported_leak_rate"] == 0.0, (
+              f"Citation leak regression: {vlm['sentinelai_unsupported_leak_rate']}"
+          )
+          print("ALL GOLDEN EVAL GATES PASSED")
+          EOF
+
+  frontend:
+    name: Frontend Typecheck & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Production build
+        run: npm run build

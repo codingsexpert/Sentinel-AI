@@ -5,7 +5,7 @@ import re
 from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
@@ -17,6 +17,12 @@ from app.db.live_store import (
     persist_live_vlm_event,
     review_persisted_live_incident,
 )
+from app.infra.redis_store import (
+    redis_add_daily_spend,
+    redis_check_rate_limit,
+    redis_get_daily_spend,
+)
+from app.infra.tracing import RequestTracer, parse_traceparent
 from app.observability.langfuse_client import (
     emit_feedback_score,
     emit_trace_and_generation,
@@ -25,6 +31,7 @@ from app.observability.langfuse_client import (
 from app.video.roi_crop import crop_zone_with_margin
 from app.vlm.budget import DailyBudgetGuard, VlmResponseCache, compute_dhash64
 from app.vlm.finops import is_within_active_hours
+from app.vlm.gateway import analyze_with_fallback_gateway
 from app.vlm.gemini import (
     LiveSnapshotAnalysisSchema,
     analyze_snapshot_tiered,
@@ -82,6 +89,9 @@ class LiveAnalyzeSnapshotResponse(BaseModel):
     schedule_skipped: bool = False
     roi_cropped: bool = False
     media_resolution: str | None = None
+    fallback_used: bool = False
+    attempted_models: list[str] = Field(default_factory=list)
+    span_timings_ms: dict[str, float] = Field(default_factory=dict)
     langfuse_trace_id: str | None = None
     persisted_incident_id: str | None = None
     input_tokens: int
@@ -218,13 +228,26 @@ async def submit_live_feedback(
 async def analyze_live_snapshot(
     payload: LiveAnalyzeSnapshotRequest,
     request: Request,
+    response: Response,
     settings: Settings = Depends(get_settings),
 ) -> LiveAnalyzeSnapshotResponse:
-    """Analyze snapshot / 3-frame storyboard with dHash cache, tiered routing & Langfuse."""
-    _live_ip_limiter.check(_client_ip(request))
+    """Analyze snapshot / 3-frame storyboard with fallback gateway, Redis, tracing & Langfuse."""
+    tracer = RequestTracer(trace_id=parse_traceparent(request.headers.get("traceparent")))
+    ip = _client_ip(request)
+    redis_allowed = await redis_check_rate_limit(
+        settings, key=f"live-ip:{ip}", max_requests=6, window_seconds=60
+    )
+    if redis_allowed is False:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Rate limit exceeded. Please retry shortly.",
+        )
+    if redis_allowed is None:
+        _live_ip_limiter.check(ip)
     _live_global_limiter.check("live-global")
     _budget_guard.daily_budget_usd = settings.vlm_daily_budget_usd
-    image_bytes = _decode_and_validate_image(payload.image_base64, payload.mime_type)
+    with tracer.span("decode"):
+        image_bytes = _decode_and_validate_image(payload.image_base64, payload.mime_type)
     mime_type = payload.mime_type
 
     # 0. Active-hours schedule gate ($0 outside configured UTC monitoring window)
@@ -302,10 +325,12 @@ async def analyze_live_snapshot(
                 estimated_cost_usd=0.0,
             )
 
-        # 2. Hard daily spend circuit-breaker (checks both in-memory & persistent Supabase totals)
-        persistent = await fetch_persistent_daily_spend(settings)
+        # 2. Hard daily spend circuit-breaker (in-memory + Redis + persistent Supabase)
+        with tracer.span("budget_check"):
+            redis_cost = await redis_get_daily_spend(settings)
+            persistent = await fetch_persistent_daily_spend(settings)
         db_cost = float(persistent["total_cost_usd"]) if persistent is not None else 0.0
-        effective_cost = max(_budget_guard.total_cost_usd, db_cost)
+        effective_cost = max(_budget_guard.total_cost_usd, db_cost, redis_cost or 0.0)
         if not _budget_guard.has_budget() or effective_cost >= settings.vlm_daily_budget_usd:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -316,17 +341,20 @@ async def analyze_live_snapshot(
             )
 
         try:
-            res = await analyze_snapshot_tiered(
-                image_bytes=image_bytes,
-                mime_type=mime_type,
-                zone_name=payload.zone_name,
-                trigger_reason=payload.trigger_reason,
-                api_key=settings.vlm_api_key,
-                primary_model=primary_model,
-                escalation_model="gemini-3.5-flash",
-                temporal_mode=payload.temporal_mode,
-                allow_escalation=payload.allow_escalation and settings.vlm_allow_escalation,
-            )
+            with tracer.span("vlm_gateway"):
+                gw = await analyze_with_fallback_gateway(
+                    image_bytes=image_bytes,
+                    mime_type=mime_type,
+                    zone_name=payload.zone_name,
+                    trigger_reason=payload.trigger_reason,
+                    api_key=settings.vlm_api_key,
+                    primary_model=primary_model,
+                    escalation_model="gemini-3.5-flash",
+                    temporal_mode=payload.temporal_mode,
+                    allow_escalation=payload.allow_escalation and settings.vlm_allow_escalation,
+                    tiered_fn=analyze_snapshot_tiered,
+                )
+            res = gw.result
         except Exception as exc:
             logger.warning("Live Gemini analysis failed", extra={"extra_fields": {"err": str(exc)}})
             raise HTTPException(
@@ -376,22 +404,26 @@ async def analyze_live_snapshot(
             },
         )
 
-        # 5. Persist cost & incident record in Supabase (zero raw images stored)
-        persisted_incident_id = await persist_live_vlm_event(
-            settings,
-            zone_name=payload.zone_name,
-            trigger_reason=payload.trigger_reason,
-            model_name=res.model_name,
-            summary=res.analysis.summary,
-            input_tokens=res.input_tokens,
-            output_tokens=res.output_tokens,
-            cost_usd=res.estimated_cost_usd,
-            latency_ms=res.latency_ms,
-            escalated=res.escalated,
-            safety_checked=not flagged,
-            langfuse_trace_id=trace_id,
-        )
+        # 5. Persist cost & incident record in Redis + Supabase (zero raw images stored)
+        with tracer.span("persist"):
+            await redis_add_daily_spend(settings, cost_usd=res.estimated_cost_usd)
+            persisted_incident_id = await persist_live_vlm_event(
+                settings,
+                zone_name=payload.zone_name,
+                trigger_reason=payload.trigger_reason,
+                model_name=res.model_name,
+                summary=res.analysis.summary,
+                input_tokens=res.input_tokens,
+                output_tokens=res.output_tokens,
+                cost_usd=res.estimated_cost_usd,
+                latency_ms=res.latency_ms,
+                escalated=res.escalated,
+                safety_checked=not flagged,
+                langfuse_trace_id=trace_id,
+            )
 
+        response.headers["Server-Timing"] = tracer.to_server_timing_header()
+        response.headers["X-Trace-Id"] = tracer.trace_id
         used_media_res = "MEDIA_RESOLUTION_MEDIUM" if res.escalated else "MEDIA_RESOLUTION_LOW"
         resp_dict = {
             "provider": res.provider,
@@ -403,6 +435,9 @@ async def analyze_live_snapshot(
             "escalation_reason": res.escalation_reason,
             "roi_cropped": roi_cropped,
             "media_resolution": used_media_res,
+            "fallback_used": gw.fallback_used,
+            "attempted_models": gw.attempted_models,
+            "span_timings_ms": tracer.to_dict(),
             "langfuse_trace_id": trace_id,
             "persisted_incident_id": persisted_incident_id,
             "input_tokens": res.input_tokens,
