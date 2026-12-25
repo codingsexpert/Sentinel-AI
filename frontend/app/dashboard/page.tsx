@@ -28,7 +28,7 @@ const QUICK_ACTIONS = [
   {
     href: "/live",
     title: "Live Camera Feed",
-    desc: "Monitor your Mac camera with motion gating and instant Gemini analysis.",
+    desc: "Monitor your live camera feed with motion gating and instant Gemini analysis.",
     icon: Video,
     badge: "LIVE",
   },

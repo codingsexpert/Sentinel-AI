@@ -30,7 +30,7 @@ export default function BenchmarksPage() {
       </div>
 
       <div className="space-y-6">
-        <section className="card-surface p-5">
+        <section className="card-surface p-4 sm:p-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <BarChart3 className="h-4 w-4 text-accent" aria-hidden="true" />
             1. CV Cascade &amp; Rule Accuracy

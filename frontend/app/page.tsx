@@ -23,7 +23,7 @@ const PILLARS = [
 export default function HomePage() {
   return (
     <main className="min-h-screen bg-canvas text-ink">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 sm:py-5">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-md bg-accent/15 text-accent">
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
@@ -42,36 +42,36 @@ export default function HomePage() {
         </div>
       </header>
 
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-12">
-        <p className="inline-flex rounded-full border border-border bg-surface px-3 py-1 font-mono text-xs text-inkMuted">
+      <section className="mx-auto max-w-6xl px-4 pb-14 pt-8 sm:px-6 sm:pb-16 sm:pt-12">
+        <p className="inline-flex rounded-full border border-border bg-surface px-3 py-1 font-mono text-[11px] text-inkMuted sm:text-xs">
           Evidence-First Video Intelligence · No Facial Recognition
         </p>
-        <h1 className="mt-5 max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl">
+        <h1 className="mt-5 max-w-3xl text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
           Turn raw CCTV footage into verified, policy-grounded incidents.
         </h1>
-        <p className="mt-4 max-w-2xl text-base leading-relaxed text-inkMuted">
+        <p className="mt-4 max-w-2xl text-sm leading-relaxed text-inkMuted sm:text-base">
           Built for incident triage with human review: motion-gated frame
           filtering, footpoint zone rules, ByteTrack deduplication, Hybrid RRF
           policy retrieval, and deterministic grounding verification.
         </p>
 
-        <div className="mt-8 flex flex-wrap items-center gap-3">
+        <div className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
           <Link
             href="/live"
-            className="inline-flex items-center gap-2 rounded-md bg-ok px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-ok px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 sm:w-auto"
           >
-            Test Mac Camera Live
+            Open Live Camera
           </Link>
           <Link
             href="/demo"
-            className="inline-flex items-center gap-2 rounded-md bg-ink px-4 py-2.5 text-sm font-medium text-canvas transition-opacity hover:opacity-90"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-ink px-4 py-2.5 text-sm font-medium text-canvas transition-opacity hover:opacity-90 sm:w-auto"
           >
             <PlayCircle className="h-4 w-4" aria-hidden="true" />
             Try Demo Mode
           </Link>
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-surfaceAlt"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-border bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-surfaceAlt sm:w-auto"
           >
             Open Operations Console
           </Link>

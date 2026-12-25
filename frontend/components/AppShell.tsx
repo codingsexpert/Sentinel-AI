@@ -86,7 +86,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-canvas text-ink">
+    <div className="flex min-h-screen overflow-x-hidden bg-canvas text-ink">
       {/* Sticky Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface md:sticky md:top-0 md:flex md:h-screen">
         <Link
@@ -148,36 +148,43 @@ export function AppShell({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-border bg-surface/85 backdrop-blur">
-          <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 md:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setMobileOpen(true)}
-                className="rounded-md border border-border bg-surfaceAlt p-1.5 text-ink hover:bg-border/60 md:hidden"
-                aria-label="Open navigation"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <div className="min-w-0">
-                <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">
-                  {title}
-                </h1>
-                {subtitle ? (
-                  <p className="mt-0.5 line-clamp-1 text-xs text-inkMuted">
-                    {subtitle}
-                  </p>
-                ) : null}
+        <header className="sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur">
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-6 md:py-3.5">
+            <div className="flex min-w-0 items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(true)}
+                  className="shrink-0 rounded-md border border-border bg-surfaceAlt p-1.5 text-ink hover:bg-border/60 md:hidden"
+                  aria-label="Open navigation"
+                >
+                  <Menu className="h-5 w-5" />
+                </button>
+                <div className="min-w-0">
+                  <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">
+                    {title}
+                  </h1>
+                  {subtitle ? (
+                    <p className="mt-0.5 line-clamp-1 text-xs text-inkMuted">
+                      {subtitle}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              <div className="shrink-0 sm:hidden">
+                <ThemeToggle />
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
               {actions}
-              <ThemeToggle />
+              <div className="hidden sm:block">
+                <ThemeToggle />
+              </div>
             </div>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 p-3.5 sm:p-4 md:p-6">{children}</main>
       </div>
     </div>
   );

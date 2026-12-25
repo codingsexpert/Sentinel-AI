@@ -138,14 +138,14 @@ export function IncidentScrubber({
         </svg>
 
         {isDemo ? (
-          <span className="absolute right-3.5 top-3.5 rounded-md border border-amber-400/40 bg-[#0B0D10]/85 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wide text-amber-300 backdrop-blur">
+          <span className="absolute right-2 top-2 rounded-md border border-amber-400/40 bg-[#0B0D10]/85 px-2 py-0.5 font-mono text-[9px] font-semibold tracking-wide text-amber-300 backdrop-blur sm:right-3.5 sm:top-3.5 sm:px-2.5 sm:py-1 sm:text-[10px]">
             DEMO WALKTHROUGH
           </span>
         ) : null}
       </div>
 
       {/* Controls & Integrated Marker Track */}
-      <div className="space-y-3 border-t border-border p-4">
+      <div className="space-y-3 border-t border-border p-3 sm:p-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -202,7 +202,7 @@ export function IncidentScrubber({
             }`}
           >
             {showOverlay ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-            Overlay
+            <span className="hidden sm:inline">Overlay</span>
           </button>
         </div>
 

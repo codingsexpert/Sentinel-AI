@@ -133,8 +133,8 @@ export default function PoliciesPage() {
         Gemini embeddings, RRF fusion, reranking, and prompt-injection checks.
       </div>
 
-      <div className="card-surface mb-5 flex flex-wrap items-center gap-2.5 p-3">
-        <div className="relative min-w-[240px] flex-1">
+      <div className="card-surface mb-5 flex flex-col gap-2.5 p-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative min-w-0 w-full sm:flex-1">
           <Search
             className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-inkMuted"
             aria-hidden="true"
@@ -147,29 +147,31 @@ export default function PoliciesPage() {
             className="h-9 w-full rounded-lg border border-border bg-canvas pl-9 pr-3 text-xs outline-none focus:border-accent"
           />
         </div>
-        <select
-          value={mode}
-          onChange={(e) => setMode(e.target.value as "hybrid" | "vector" | "fts")}
-          className="ui-select h-9"
-          aria-label="Retrieval mode"
-        >
-          <option value="hybrid">Hybrid (RRF k=60)</option>
-          <option value="vector">Vector Only</option>
-          <option value="fts">Keyword / Exact Codes</option>
-        </select>
-        <button
-          type="button"
-          onClick={runLiveSearch}
-          disabled={liveLoading}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-        >
-          {liveLoading ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Sparkles className="h-3.5 w-3.5" />
-          )}
-          Run Live Search
-        </button>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <select
+            value={mode}
+            onChange={(e) => setMode(e.target.value as "hybrid" | "vector" | "fts")}
+            className="ui-select h-9 flex-1 sm:flex-none"
+            aria-label="Retrieval mode"
+          >
+            <option value="hybrid">Hybrid (RRF k=60)</option>
+            <option value="vector">Vector Only</option>
+            <option value="fts">Keyword / Exact Codes</option>
+          </select>
+          <button
+            type="button"
+            onClick={runLiveSearch}
+            disabled={liveLoading}
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {liveLoading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            Run Live Search
+          </button>
+        </div>
       </div>
 
       {liveError ? (

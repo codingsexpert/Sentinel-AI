@@ -24,8 +24,8 @@ export default function IncidentsPage() {
         </Link>
       }
     >
-      <div className="card-surface mb-4 flex flex-wrap items-center gap-2 p-3">
-        <div className="relative min-w-[220px] flex-1">
+      <div className="card-surface mb-4 flex flex-col gap-2 p-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative min-w-0 w-full sm:flex-1">
           <Search
             className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-inkMuted"
             aria-hidden="true"
@@ -35,32 +35,34 @@ export default function IncidentsPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by camera, zone, or summary..."
-            className="w-full rounded-md border border-border bg-canvas py-1.5 pl-8 pr-3 text-xs outline-none focus:border-accent"
+            className="h-9 w-full rounded-md border border-border bg-canvas py-1.5 pl-8 pr-3 text-xs outline-none focus:border-accent"
           />
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="ui-select h-9"
-          aria-label="Filter by status"
-        >
-          <option value="all">All Statuses</option>
-          <option value="needs_review">Needs Review</option>
-          <option value="confirmed">Confirmed</option>
-          <option value="dismissed">Dismissed</option>
-        </select>
-        <select
-          value={severityFilter}
-          onChange={(e) => setSeverityFilter(e.target.value)}
-          className="ui-select h-9"
-          aria-label="Filter by severity"
-        >
-          <option value="all">All Severities</option>
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-          <option value="critical">Critical</option>
-        </select>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="ui-select h-9 flex-1 sm:flex-none"
+            aria-label="Filter by status"
+          >
+            <option value="all">All Statuses</option>
+            <option value="needs_review">Needs Review</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="dismissed">Dismissed</option>
+          </select>
+          <select
+            value={severityFilter}
+            onChange={(e) => setSeverityFilter(e.target.value)}
+            className="ui-select h-9 flex-1 sm:flex-none"
+            aria-label="Filter by severity"
+          >
+            <option value="all">All Severities</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="critical">Critical</option>
+          </select>
+        </div>
       </div>
 
       <div className="card-surface p-12 text-center">

@@ -212,8 +212,8 @@ export default function LiveCameraPage() {
       stopCamera();
       setCamError(
         err instanceof Error
-          ? `Could not access Mac camera: ${err.message}. Check macOS Privacy -> Camera permission.`
-          : "Could not access Mac camera."
+          ? `Could not access camera: ${err.message}. Allow camera permission in your browser settings.`
+          : "Could not access camera."
       );
     }
   }
@@ -230,7 +230,7 @@ export default function LiveCameraPage() {
     canvas.height = Math.round((video.videoHeight / video.videoWidth) * 512) || 288;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    // Mirror horizontal draw to match Mac FaceTime preview
+    // Mirror horizontal draw to match front camera preview
     ctx.save();
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
@@ -250,7 +250,7 @@ export default function LiveCameraPage() {
     ctx.fillRect(6, 6, 180, 18);
     ctx.fillStyle = "#EEF1F5";
     ctx.font = "10px monospace";
-    ctx.fillText(`MAC · ${new Date().toISOString().slice(11, 19)}Z`, 10, 19);
+    ctx.fillText(`CAM · ${new Date().toISOString().slice(11, 19)}Z`, 10, 19);
 
     return canvas.toDataURL("image/jpeg", 0.68);
   }, [zone]);
@@ -328,7 +328,7 @@ export default function LiveCameraPage() {
           body: JSON.stringify({
             image_base64: dataUrl,
             mime_type: "image/jpeg",
-            zone_name: "Mac Camera Restricted Zone",
+            zone_name: "Live Restricted Zone",
             trigger_reason: reason,
             temporal_mode: temporalMode,
             allow_escalation: true,
@@ -488,24 +488,24 @@ export default function LiveCameraPage() {
   return (
     <AppShell
       title="Live Camera"
-      subtitle="Mac camera feed with motion gating, dwell triggers, and snapshot analysis"
+      subtitle="Live camera feed with motion gating, dwell triggers, and snapshot analysis"
       actions={
         active ? (
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <button
               type="button"
               onClick={handleManualCapture}
-              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-accent px-3 py-2 text-xs font-medium text-white hover:opacity-90 sm:flex-none sm:py-1.5"
             >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Capture & Analyze (Gemini)
+              <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Capture &amp; Analyze
             </button>
             <button
               type="button"
               onClick={stopCamera}
-              className="inline-flex items-center gap-1.5 rounded-md border border-severity-critical/40 bg-severity-critical/10 px-3 py-1.5 text-xs font-medium text-severity-critical"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-severity-critical/40 bg-severity-critical/10 px-3 py-2 text-xs font-medium text-severity-critical sm:flex-none sm:py-1.5"
             >
-              <Square className="h-3.5 w-3.5" aria-hidden="true" />
+              <Square className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Stop Camera
             </button>
           </div>
@@ -513,10 +513,10 @@ export default function LiveCameraPage() {
           <button
             type="button"
             onClick={startCamera}
-            className="inline-flex items-center gap-1.5 rounded-md bg-ok px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+            className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-ok px-3.5 py-2 text-xs font-semibold text-white hover:opacity-90 sm:w-auto sm:py-1.5"
           >
-            <Video className="h-4 w-4" aria-hidden="true" />
-            Start Mac Camera
+            <Video className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Start Live Camera
           </button>
         )
       }
@@ -545,22 +545,22 @@ export default function LiveCameraPage() {
               className="aspect-video w-full -scale-x-100 object-cover"
             />
             {!active ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/95 p-6 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surfaceAlt text-inkMuted ring-1 ring-border">
-                  <Camera className="h-6 w-6" aria-hidden="true" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/95 p-4 text-center sm:p-6">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-surfaceAlt text-inkMuted ring-1 ring-border sm:h-12 sm:w-12">
+                  <Camera className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
                 </div>
-                <p className="mt-3.5 text-sm font-semibold">Mac Camera is off</p>
-                <p className="mt-1 max-w-sm text-xs leading-relaxed text-inkMuted">
+                <p className="mt-2.5 text-sm font-semibold sm:mt-3.5">Camera is off</p>
+                <p className="mt-1 max-w-sm text-[11px] leading-relaxed text-inkMuted sm:text-xs">
                   Allow browser camera access to test live motion gating, zone dwell triggers, and{" "}
                   <strong>Gemini 3.5 Flash-Lite</strong> snapshot analysis.
                 </p>
                 <button
                   type="button"
                   onClick={startCamera}
-                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-ok px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                  className="mt-3.5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-ok px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 sm:mt-4"
                 >
                   <Video className="h-4 w-4" aria-hidden="true" />
-                  Start Mac Camera
+                  Start Live Camera
                 </button>
               </div>
             ) : (
@@ -573,7 +573,7 @@ export default function LiveCameraPage() {
                   height: `${(zone.y2 - zone.y1) * 100}%`,
                 }}
               >
-                <span className="inline-block bg-severity-critical/90 px-1.5 py-0.5 font-mono text-[10px] text-white">
+                <span className="inline-block max-w-full truncate bg-severity-critical/90 px-1.5 py-0.5 font-mono text-[10px] text-white">
                   Restricted Zone · diff={lastMotionScore}
                 </span>
               </div>
@@ -603,9 +603,9 @@ export default function LiveCameraPage() {
                       alt={`Snapshot captured at ${inc.capturedAt}`}
                       className="aspect-video w-full rounded border border-border object-cover"
                     />
-                    <div className="space-y-2.5 text-xs">
+                    <div className="min-w-0 space-y-2.5 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono font-semibold text-ink">
+                        <span className="break-words font-mono font-semibold text-ink">
                           {inc.capturedAt} · {inc.triggerReason}
                         </span>
                         <span
@@ -628,7 +628,7 @@ export default function LiveCameraPage() {
                       {inc.aiResult ? (
                         <div className="space-y-1.5 rounded-md border border-ok/30 bg-ok/5 p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-ok">
-                            <span>
+                            <span className="break-words">
                               {inc.aiResult.model_name} · {inc.aiResult.latency_ms}ms ·{" "}
                               {inc.aiResult.input_tokens}+{inc.aiResult.output_tokens} tok · $
                               {inc.aiResult.estimated_cost_usd.toFixed(6)}

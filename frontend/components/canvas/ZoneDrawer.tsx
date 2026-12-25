@@ -260,14 +260,14 @@ export function ZoneDrawer({
   return (
     <div className="space-y-4">
       {/* Single clean toolbar bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-border bg-canvas/70 p-2.5">
+      <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-canvas/70 p-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Zone name"
-            className="h-8 w-40 rounded-md border border-border bg-surface px-2.5 text-xs outline-none focus:border-accent"
+            className="h-8 w-full rounded-md border border-border bg-surface px-2.5 text-xs outline-none focus:border-accent sm:w-40"
           />
           <select
             value={shapeType}
@@ -349,8 +349,8 @@ export function ZoneDrawer({
           onClick={handleCanvasClick}
           className="block h-auto w-full cursor-crosshair"
         />
-        <div className="flex items-center justify-between border-t border-border bg-surfaceAlt/50 px-3 py-1.5 font-mono text-[11px] text-inkMuted">
-          <span>{frameLabel}</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-surfaceAlt/50 px-3 py-1.5 font-mono text-[10px] text-inkMuted sm:text-[11px]">
+          <span className="truncate">{frameLabel}</span>
           <span>
             Draft points: {points.length} · Footpoint rule uses bbox bottom-center
           </span>
