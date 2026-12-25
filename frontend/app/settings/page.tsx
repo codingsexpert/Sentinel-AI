@@ -39,9 +39,9 @@ const SECTIONS = [
 ];
 
 const SUMMARY = [
-  { label: "Analysis Model", value: "Gemini 3.5 Flash-Lite" },
-  { label: "Daily Spend Cap", value: "Env-capped ($0.05 prod)" },
-  { label: "Snapshot Cache", value: "120s TTL (SHA-256 + dHash)" },
+  { label: "Analysis Mode", value: "AI Vision (Low-Cost)" },
+  { label: "Daily Spend Cap", value: "$0.05 / day" },
+  { label: "Snapshot Cache", value: "2 min deduplication" },
   { label: "Evidence Storage", value: "Private Bucket" },
 ];
 

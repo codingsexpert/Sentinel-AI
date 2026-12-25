@@ -52,7 +52,7 @@ async function inspectVideoMagicBytes(file: File): Promise<UploadCheckResult> {
       sizeLabel,
       mime: "video/mp4",
       magicValid: true,
-      detail: "Valid ISO BMFF MP4 container signature (ftyp box verified).",
+      detail: "Valid MP4 video file verified.",
     };
   }
   if (ext === "webm" && isEbml) {
@@ -61,7 +61,7 @@ async function inspectVideoMagicBytes(file: File): Promise<UploadCheckResult> {
       sizeLabel,
       mime: "video/webm",
       magicValid: true,
-      detail: "Valid WebM EBML container signature verified.",
+      detail: "Valid WebM video file verified.",
     };
   }
   return {
@@ -70,7 +70,7 @@ async function inspectVideoMagicBytes(file: File): Promise<UploadCheckResult> {
     mime: file.type || "unknown",
     magicValid: false,
     detail:
-      "Rejected: file header signature does not match a valid MP4 (ftyp) or WebM (EBML) container.",
+      "Rejected: file contents do not match a valid MP4 or WebM video.",
   };
 }
 
@@ -189,8 +189,7 @@ export default function CamerasPage() {
               Clip Upload Check
             </h2>
             <p className="mt-1.5 text-[11px] leading-relaxed text-inkMuted">
-              Verifies MP4 (<code className="font-mono">ftyp</code>) or WebM (
-              <code className="font-mono">EBML</code>) magic bytes before upload.
+              Verifies MP4 or WebM file integrity before upload.
             </p>
             <label className="mt-3 block cursor-pointer rounded-md border border-dashed border-border bg-canvas px-3 py-3 text-center text-xs hover:border-accent">
               Select MP4 / WebM Clip
@@ -227,8 +226,8 @@ export default function CamerasPage() {
           <div className="mb-4">
             <h2 className="text-sm font-semibold">{selectedCamera.name}</h2>
             <p className="text-xs text-inkMuted">
-              Draw restricted polygons (3+ vertices) or directional tripwires (2 vertices).
-              Coordinates are normalized to 0..1 for resolution independence.
+              Draw restricted polygons (3+ points) or directional tripwires (2 points).
+              Zones scale cleanly across any camera resolution.
             </p>
           </div>
           <ZoneDrawer

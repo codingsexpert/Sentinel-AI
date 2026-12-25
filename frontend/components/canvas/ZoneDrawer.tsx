@@ -82,7 +82,7 @@ export function ZoneDrawer({
       }
       ctx.fillStyle = "#64748B";
       ctx.font = "12px ui-monospace, monospace";
-      ctx.fillText("Click canvas to place normalized (0..1) vertices", 16, 26);
+      ctx.fillText("Click canvas to draw zone points", 16, 26);
     }
 
     // Draw saved zones
@@ -352,7 +352,7 @@ export function ZoneDrawer({
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-surfaceAlt/50 px-3 py-1.5 font-mono text-[10px] text-inkMuted sm:text-[11px]">
           <span className="truncate">{frameLabel}</span>
           <span>
-            Draft points: {points.length} · Footpoint rule uses bbox bottom-center
+            Points: {points.length} · Ground-point tracking active
           </span>
         </div>
       </div>
@@ -394,7 +394,7 @@ export function ZoneDrawer({
         <div className="flex flex-col rounded-lg border border-border bg-canvas p-3.5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-inkMuted">
-              Coordinate Payload (0..1)
+              Zone Coordinates
             </p>
             <button
               type="button"

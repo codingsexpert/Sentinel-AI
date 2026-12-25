@@ -28,7 +28,7 @@ const QUICK_ACTIONS = [
   {
     href: "/live",
     title: "Live Camera Feed",
-    desc: "Monitor your live camera feed with motion gating and instant Gemini analysis.",
+    desc: "Monitor your live camera feed with motion filtering and instant AI analysis.",
     icon: Video,
     badge: "LIVE",
   },
@@ -147,8 +147,8 @@ export default function DashboardPage() {
           <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-inkMuted">
             <ShieldCheck className="h-3.5 w-3.5 text-ok" aria-hidden="true" />
             {health?.vlm_provider === "gemini"
-              ? "Flash-Lite · Human review"
-              : "Mock mode · Human review"}
+              ? "Active · Human review"
+              : "Preview mode · Human review"}
           </p>
         </div>
       </div>

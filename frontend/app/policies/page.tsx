@@ -124,13 +124,12 @@ export default function PoliciesPage() {
 
   return (
     <AppShell
-      title="Policies & Hybrid Search"
-      subtitle="2-stage retrieval: Gemini 768-dim embeddings + pgvector HNSW + tsvector GIN + RRF + Reranker"
+      title="Policies & Search"
+      subtitle="Search security policies by meaning or exact code"
     >
       <div className="mb-4 rounded-lg border border-border bg-surface px-4 py-2.5 text-xs text-inkMuted">
-        Type any query for instant preview, or click{" "}
-        <strong className="text-ink">Run Live Search</strong> to query Supabase Postgres with real
-        Gemini embeddings, RRF fusion, reranking, and prompt-injection checks.
+        Type any query for an instant local preview, or click{" "}
+        <strong className="text-ink">Run Live Search</strong> to query indexed security policies.
       </div>
 
       <div className="card-surface mb-5 flex flex-col gap-2.5 p-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -154,9 +153,9 @@ export default function PoliciesPage() {
             className="ui-select h-9 flex-1 sm:flex-none"
             aria-label="Retrieval mode"
           >
-            <option value="hybrid">Hybrid (RRF k=60)</option>
-            <option value="vector">Vector Only</option>
-            <option value="fts">Keyword / Exact Codes</option>
+            <option value="hybrid">Hybrid (Best Match)</option>
+            <option value="vector">Semantic Match</option>
+            <option value="fts">Exact Codes &amp; Keywords</option>
           </select>
           <button
             type="button"
@@ -184,7 +183,7 @@ export default function PoliciesPage() {
         <section className="mb-6 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <h2 className="font-semibold text-ink">
-              Live Supabase Results ({liveResult.results.length})
+              Live Results ({liveResult.results.length})
             </h2>
             <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
               <span className="rounded-full border border-border bg-surface px-2 py-0.5 text-inkMuted">
@@ -224,7 +223,7 @@ export default function PoliciesPage() {
 
           {liveResult.results.length === 0 ? (
             <div className="card-surface p-6 text-center text-xs text-inkMuted">
-              No indexed policies matched inside Supabase.
+              No indexed policies matched this query.
             </div>
           ) : (
             liveResult.results.map((item, idx) => (

@@ -8,7 +8,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 export const metadata: Metadata = {
   title: "SentinelAI — Evidence-First Video Intelligence",
   description:
-    "Multi-tenant video intelligence and incident triage platform powered by a 3-stage motion-gated cascade, Hybrid Search RAG, and cyclic LangGraph grounding.",
+    "Evidence-first video intelligence and incident triage platform with smart motion filtering, hybrid policy search, and verified citations.",
 };
 
 // Tiny zero-flash theme initializer (defaults to Light mode unless user picked Dark)

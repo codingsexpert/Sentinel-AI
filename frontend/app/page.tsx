@@ -5,18 +5,18 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 const PILLARS = [
   {
     icon: Layers,
-    title: "3-Stage Cascade Pipeline",
-    desc: "OpenCV motion gating skips static frames before ONNX YOLO11n + ByteTrack, triggering only 1 storyboard VLM call per deduplicated incident.",
+    title: "Smart Motion Filtering",
+    desc: "Skips static frames before running object tracking, sending only a single compressed snapshot per deduplicated incident.",
   },
   {
     icon: SearchCheck,
-    title: "Hybrid Search RAG",
-    desc: "pgvector (HNSW) + Postgres tsvector (GIN) fused with Reciprocal Rank Fusion (RRF) inside a single tenant-isolated SQL function.",
+    title: "Hybrid Policy Search",
+    desc: "Blends meaning-based search with exact policy codes and schedules inside one tenant-isolated database query.",
   },
   {
     icon: ShieldCheck,
-    title: "Deterministic Grounding",
-    desc: "Cyclic LangGraph verifies every cited evidence ID, timestamp offset, and policy match against database records before human review.",
+    title: "Verified Citations",
+    desc: "Every incident summary is checked against real evidence timestamps and security policies before human review.",
   },
 ];
 
@@ -50,9 +50,9 @@ export default function HomePage() {
           Turn raw CCTV footage into verified, policy-grounded incidents.
         </h1>
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-inkMuted sm:text-base">
-          Built for incident triage with human review: motion-gated frame
-          filtering, footpoint zone rules, ByteTrack deduplication, Hybrid RRF
-          policy retrieval, and deterministic grounding verification.
+          Built for incident triage with human review: motion-based frame
+          filtering, smart zone rules, duplicate suppression, hybrid policy
+          search, and verified citations.
         </p>
 
         <div className="mt-8 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">

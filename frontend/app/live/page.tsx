@@ -448,7 +448,7 @@ export default function LiveCameraPage() {
               motionScore: Number(meanDiff.toFixed(1)),
               dwellSeconds: dwellSec,
               snapshotDataUrl: snap,
-              triggerReason: `motion_in_zone (${dwellSec}s dwell, diff=${meanDiff.toFixed(1)})`,
+              triggerReason: `Motion in Zone · ${dwellSec}s dwell`,
               reviewStatus: "needs_review",
             };
             setIncidents((prevList) => [newIncident, ...prevList].slice(0, 12));
@@ -474,8 +474,8 @@ export default function LiveCameraPage() {
       dwellSeconds: 0,
       snapshotDataUrl: built.dataUrl,
       triggerReason: built.temporalMode
-        ? "3_frame_temporal_storyboard"
-        : "manual_snapshot_capture",
+        ? "3-Frame Sequence"
+        : "Manual Capture",
       reviewStatus: "needs_review",
     };
     setIncidents((prev) => [item, ...prev].slice(0, 12));
@@ -522,9 +522,9 @@ export default function LiveCameraPage() {
       }
     >
       <div className="mb-4 rounded-md border border-border bg-surface px-3.5 py-2 text-xs text-inkMuted">
-        Motion-in-zone checks run locally in your browser at 2 FPS. Clicking{" "}
-        <strong className="text-ink">Analyze with Gemini</strong> sends only 1 compressed snapshot
-        for visual analysis.
+        Motion checks run locally in your browser at 2 FPS. Clicking{" "}
+        <strong className="text-ink">Capture &amp; Analyze</strong> sends only 1 compressed
+        snapshot for AI analysis.
       </div>
 
       {camError ? (
@@ -551,8 +551,8 @@ export default function LiveCameraPage() {
                 </div>
                 <p className="mt-2.5 text-sm font-semibold sm:mt-3.5">Camera is off</p>
                 <p className="mt-1 max-w-sm text-[11px] leading-relaxed text-inkMuted sm:text-xs">
-                  Allow browser camera access to test live motion gating, zone dwell triggers, and{" "}
-                  <strong>Gemini 3.5 Flash-Lite</strong> snapshot analysis.
+                  Allow browser camera access to test live motion filtering, zone dwell triggers,
+                  and instant AI snapshot analysis.
                 </p>
                 <button
                   type="button"
@@ -633,10 +633,10 @@ export default function LiveCameraPage() {
                               {inc.aiResult.input_tokens}+{inc.aiResult.output_tokens} tok · $
                               {inc.aiResult.estimated_cost_usd.toFixed(6)}
                               {inc.aiResult.cache_hit
-                                ? ` · ${inc.aiResult.cache_hit_kind === "perceptual" ? "dHash" : "EXACT"} HIT ($0)`
+                                ? ` · ${inc.aiResult.cache_hit_kind === "perceptual" ? "SMART" : "EXACT"} CACHE ($0)`
                                 : ""}
                               {inc.aiResult.escalated ? " · ESCALATED" : ""}
-                              {inc.aiResult.roi_cropped ? " · ROI" : ""}
+                              {inc.aiResult.roi_cropped ? " · ZONE CROP" : ""}
                               {inc.aiResult.media_resolution === "MEDIA_RESOLUTION_LOW"
                                 ? " · LOW-RES"
                                 : ""}
@@ -683,7 +683,7 @@ export default function LiveCameraPage() {
                           ) : (
                             <Sparkles className="h-3.5 w-3.5" />
                           )}
-                          Analyze with Gemini
+                          Analyze Snapshot
                         </button>
                         <button
                           type="button"
@@ -763,13 +763,13 @@ export default function LiveCameraPage() {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span>dHash / Escalations</span>
+                  <span>Smart Cache / Escalations</span>
                   <span className="text-ink">
                     {costStats.perceptual_cache_hits ?? 0} / {costStats.escalations_to_flash ?? 0}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Langfuse Tracing</span>
+                  <span>Activity Tracing</span>
                   <span className={costStats.langfuse_configured ? "text-ok" : "text-inkMuted"}>
                     {costStats.langfuse_configured ? "Active" : "Off"}
                   </span>
@@ -831,7 +831,7 @@ export default function LiveCameraPage() {
 
             <div className="border-t border-border pt-3">
               <label className="flex cursor-pointer items-center justify-between gap-2 text-[11px]">
-                <span className="text-ink">Crop to Zone (ROI)</span>
+                <span className="text-ink">Focus on Zone</span>
                 <input
                   type="checkbox"
                   checked={cropToZone}
@@ -840,8 +840,7 @@ export default function LiveCameraPage() {
                 />
               </label>
               <p className="mt-1 text-[10px] text-inkMuted">
-                Sends only the active zone + 20% margin on single-frame captures to reduce VLM
-                image tokens.
+                Sends only the active zone on single-frame captures to reduce image size and cost.
               </p>
             </div>
 
