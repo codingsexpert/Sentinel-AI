@@ -1,0 +1,17 @@
+# Exclude local secrets, virtualenvs, and heavy artifacts from Vercel uploads
+.git
+.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env.local
+frontend/.env.*
+backend/.venv
+backend/.pytest_cache
+backend/.ruff_cache
+backend/tests
+frontend/node_modules
+frontend/.next
+eval
+supabase
+docs
