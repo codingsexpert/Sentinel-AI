@@ -182,7 +182,7 @@ Sentinel-AI/
 ├── supabase/
 │   ├── migrations/            # 001_foundation.sql .. 008_grants.sql (18 tables + Hybrid RRF RPC)
 │   └── all_migrations.sql     # Single-paste bundle for Supabase SQL Editor
-├── eval/                      # run_{cv,rag,vlm,finops}_bench.py & JSON reports
+├── eval/                      # run_{cv,rag,vlm}_eval.py, run_finops_bench.py & JSON reports
 ├── docs/                      # architecture.md, demo_script.md, adr/001..003
 └── vercel.json                # Unified Vercel Services config (Next.js + FastAPI)
 ```
