@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/pytest-33%20passed-22C55E?style=for-the-badge" alt="Tests" />
 </p>
 
-**[Live App](https://sentinel-ai-eight-pearl.vercel.app)** · **[Architecture](docs/architecture.md)** · **[Demo Script](docs/demo_script.md)** · **[ADRs](docs/adr/)**
+**[Live App](https://sentinel-ai-eight-pearl.vercel.app)** · **[Architecture](docs/architecture.md)** · **[ADRs](docs/adr/)**
 
 </div>
 
@@ -288,7 +288,6 @@ Sentinel-AI/
 ## Documentation & ADRs
 
 - **[System Architecture](docs/architecture.md)** — Pipeline design, data isolation, and deployment topology
-- **[Demo Script (60–90s)](docs/demo_script.md)** — Concise walkthrough order for interviews and reviews
 - **[ADR 001 — Motion-Gated Cascade Pipeline](docs/adr/001-cascade-pipeline.md)**
 - **[ADR 002 — Zero-Extra-Infra Hybrid Search RAG](docs/adr/002-hybrid-rag.md)**
 - **[ADR 003 — Privacy-First Scope (No Facial Recognition)](docs/adr/003-privacy-no-facial-rec.md)**
