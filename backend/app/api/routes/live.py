@@ -11,6 +11,12 @@ from pydantic import BaseModel, Field
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
 from app.core.rate_limit import SlidingWindowRateLimiter
+from app.db.live_store import (
+    fetch_persistent_daily_spend,
+    list_persisted_live_incidents,
+    persist_live_vlm_event,
+    review_persisted_live_incident,
+)
 from app.observability.langfuse_client import (
     emit_feedback_score,
     emit_trace_and_generation,
@@ -77,6 +83,7 @@ class LiveAnalyzeSnapshotResponse(BaseModel):
     roi_cropped: bool = False
     media_resolution: str | None = None
     langfuse_trace_id: str | None = None
+    persisted_incident_id: str | None = None
     input_tokens: int
     output_tokens: int
     latency_ms: float
@@ -123,12 +130,69 @@ def _decode_and_validate_image(raw_b64: str, mime_type: str) -> bytes:
 
 @router.get("/cost-stats")
 async def get_live_cost_stats(settings: Settings = Depends(get_settings)) -> dict:
-    """Return live FinOps spend, perceptual/exact cache savings, routing escalations & status."""
+    """Return live FinOps spend (merged with persistent Supabase totals), cache & status."""
     _budget_guard.daily_budget_usd = settings.vlm_daily_budget_usd
+    stats = _budget_guard.stats()
+    persistent = await fetch_persistent_daily_spend(settings)
+    if persistent is not None:
+        total_cost = max(stats["total_cost_usd"], persistent["total_cost_usd"])
+        stats.update(
+            {
+                "calls": max(stats["calls"], persistent["calls"]),
+                "tokens_in": max(stats["tokens_in"], persistent["tokens_in"]),
+                "tokens_out": max(stats["tokens_out"], persistent["tokens_out"]),
+                "escalations_to_flash": max(
+                    stats["escalations_to_flash"], persistent["escalations_to_flash"]
+                ),
+                "total_cost_usd": round(total_cost, 6),
+                "remaining_budget_usd": max(
+                    0.0, round(settings.vlm_daily_budget_usd - total_cost, 6)
+                ),
+            }
+        )
     return {
-        **_budget_guard.stats(),
+        **stats,
         "langfuse_configured": is_langfuse_configured(settings),
+        "persistent_spend_tracking": persistent is not None,
     }
+
+
+@router.get("/incidents")
+async def get_live_incidents(
+    limit: int = 30,
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    """Return persisted live incidents from Supabase (empty list if none)."""
+    rows = await list_persisted_live_incidents(settings, limit=limit)
+    return {"items": rows, "persistent": settings.supabase_configured}
+
+
+class LiveIncidentReviewRequest(BaseModel):
+    decision: Literal["confirmed", "dismissed"]
+    reason: str | None = Field(default=None, max_length=120)
+
+
+@router.patch("/incidents/{incident_id}/review")
+async def review_live_incident(
+    incident_id: str,
+    payload: LiveIncidentReviewRequest,
+    request: Request,
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    """Persist human Confirm/Dismiss decision to Supabase."""
+    _feedback_ip_limiter.check(_client_ip(request))
+    ok = await review_persisted_live_incident(
+        settings,
+        incident_id=incident_id,
+        decision=payload.decision,
+        reason=payload.reason,
+    )
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Incident not found or Supabase persistence unavailable.",
+        )
+    return {"updated": True, "status": payload.decision}
 
 
 @router.post("/feedback")
@@ -238,13 +302,16 @@ async def analyze_live_snapshot(
                 estimated_cost_usd=0.0,
             )
 
-        # 2. Hard daily spend circuit-breaker
-        if not _budget_guard.has_budget():
+        # 2. Hard daily spend circuit-breaker (checks both in-memory & persistent Supabase totals)
+        persistent = await fetch_persistent_daily_spend(settings)
+        db_cost = float(persistent["total_cost_usd"]) if persistent is not None else 0.0
+        effective_cost = max(_budget_guard.total_cost_usd, db_cost)
+        if not _budget_guard.has_budget() or effective_cost >= settings.vlm_daily_budget_usd:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=(
                     f"Daily VLM budget limit (${_budget_guard.daily_budget_usd:.2f}) reached. "
-                    "Increase VLM_DAILY_BUDGET_USD in backend/.env to resume."
+                    "Increase VLM_DAILY_BUDGET_USD in environment settings to resume."
                 ),
             )
 
@@ -309,6 +376,22 @@ async def analyze_live_snapshot(
             },
         )
 
+        # 5. Persist cost & incident record in Supabase (zero raw images stored)
+        persisted_incident_id = await persist_live_vlm_event(
+            settings,
+            zone_name=payload.zone_name,
+            trigger_reason=payload.trigger_reason,
+            model_name=res.model_name,
+            summary=res.analysis.summary,
+            input_tokens=res.input_tokens,
+            output_tokens=res.output_tokens,
+            cost_usd=res.estimated_cost_usd,
+            latency_ms=res.latency_ms,
+            escalated=res.escalated,
+            safety_checked=not flagged,
+            langfuse_trace_id=trace_id,
+        )
+
         used_media_res = "MEDIA_RESOLUTION_MEDIUM" if res.escalated else "MEDIA_RESOLUTION_LOW"
         resp_dict = {
             "provider": res.provider,
@@ -321,6 +404,7 @@ async def analyze_live_snapshot(
             "roi_cropped": roi_cropped,
             "media_resolution": used_media_res,
             "langfuse_trace_id": trace_id,
+            "persisted_incident_id": persisted_incident_id,
             "input_tokens": res.input_tokens,
             "output_tokens": res.output_tokens,
             "latency_ms": res.latency_ms,

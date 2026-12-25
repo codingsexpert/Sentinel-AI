@@ -32,6 +32,7 @@ interface GeminiAnalysis {
   roi_cropped?: boolean;
   media_resolution?: string | null;
   langfuse_trace_id?: string | null;
+  persisted_incident_id?: string | null;
   input_tokens: number;
   output_tokens: number;
   latency_ms: number;
@@ -685,6 +686,16 @@ export default function LiveCameraPage() {
                               )
                             );
                             void sendFeedbackToLangfuse(inc.aiResult?.langfuse_trace_id, "confirmed");
+                            if (inc.aiResult?.persisted_incident_id) {
+                              void fetch(
+                                `${API_BASE_URL}/api/v1/live/incidents/${inc.aiResult.persisted_incident_id}/review`,
+                                {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ decision: "confirmed" }),
+                                }
+                              ).catch(() => {});
+                            }
                           }}
                           className="inline-flex items-center gap-1 rounded border border-ok/40 bg-ok/10 px-2.5 py-1 text-ok"
                         >
@@ -700,6 +711,16 @@ export default function LiveCameraPage() {
                               )
                             );
                             void sendFeedbackToLangfuse(inc.aiResult?.langfuse_trace_id, "dismissed");
+                            if (inc.aiResult?.persisted_incident_id) {
+                              void fetch(
+                                `${API_BASE_URL}/api/v1/live/incidents/${inc.aiResult.persisted_incident_id}/review`,
+                                {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ decision: "dismissed" }),
+                                }
+                              ).catch(() => {});
+                            }
                           }}
                           className="inline-flex items-center gap-1 rounded border border-severity-critical/40 bg-severity-critical/10 px-2.5 py-1 text-severity-critical"
                         >

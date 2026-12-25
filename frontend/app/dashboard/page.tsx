@@ -55,6 +55,7 @@ const QUICK_ACTIONS = [
 export default function DashboardPage() {
   const [costStats, setCostStats] = useState<CostStats | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [needsReviewCount, setNeedsReviewCount] = useState<number>(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -79,6 +80,20 @@ export default function DashboardPage() {
       })
       .catch(() => {});
 
+    fetch(`${API_BASE_URL}/api/v1/live/incidents?limit=50`, {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        const items = Array.isArray(body?.items) ? body.items : [];
+        const pending = items.filter(
+          (i: { status?: string }) => i.status === "needs_review"
+        ).length;
+        setNeedsReviewCount(pending);
+      })
+      .catch(() => {});
+
     return () => controller.abort();
   }, []);
 
@@ -97,8 +112,12 @@ export default function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="card-surface p-5">
           <p className="text-xs font-medium text-inkMuted">Needs Review</p>
-          <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums">0</p>
-          <p className="mt-2 text-[11px] text-inkMuted">All caught up</p>
+          <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums">
+            {needsReviewCount}
+          </p>
+          <p className="mt-2 text-[11px] text-inkMuted">
+            {needsReviewCount === 0 ? "All caught up" : "Pending human triage"}
+          </p>
         </div>
 
         <div className="card-surface p-5">

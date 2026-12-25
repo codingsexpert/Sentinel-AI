@@ -1,19 +1,86 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useState } from "react";
-import { PlayCircle, Search, ShieldAlert } from "lucide-react";
+import { CheckCircle2, PlayCircle, Search, ShieldAlert, XCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { API_BASE_URL } from "@/lib/api/client";
+
+interface PersistedIncident {
+  id: string;
+  incident_type: string;
+  severity: string;
+  status: string;
+  summary: string;
+  created_at: string;
+  funnel_metrics?: {
+    zone_name?: string;
+    model_name?: string;
+    input_tokens?: number;
+    output_tokens?: number;
+    estimated_cost_usd?: number;
+  };
+}
 
 export default function IncidentsPage() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [severityFilter, setSeverityFilter] = useState("all");
+  const [items, setItems] = useState<PersistedIncident[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadIncidents = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/live/incidents`, { cache: "no-store" });
+      if (res.ok) {
+        const body = await res.json();
+        setItems(Array.isArray(body?.items) ? body.items : []);
+      }
+    } catch {
+      // keep empty state on network error
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadIncidents();
+  }, [loadIncidents]);
+
+  async function handleReview(id: string, decision: "confirmed" | "dismissed") {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/live/incidents/${id}/review`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      });
+      if (res.ok) {
+        setItems((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, status: decision } : item))
+        );
+      }
+    } catch {
+      // ignore transient error
+    }
+  }
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items.filter((item) => {
+      if (statusFilter !== "all" && item.status !== statusFilter) return false;
+      if (severityFilter !== "all" && item.severity !== severityFilter) return false;
+      if (q) {
+        const hay = `${item.summary} ${item.funnel_metrics?.zone_name ?? ""} ${item.incident_type}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [items, query, statusFilter, severityFilter]);
 
   return (
     <AppShell
       title="Incidents & Review Queue"
-      subtitle="Search, filter, inspect timestamped evidence, and record human review decisions"
+      subtitle="Search, filter, inspect persisted events, and record human review decisions"
     >
       <div className="card-surface mb-4 flex flex-col gap-2 p-3 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative min-w-0 w-full sm:flex-1">
@@ -56,21 +123,93 @@ export default function IncidentsPage() {
         </div>
       </div>
 
-      <div className="card-surface p-12 text-center">
-        <ShieldAlert className="mx-auto h-7 w-7 text-inkMuted" aria-hidden="true" />
-        <h2 className="mt-3 text-sm font-semibold">No live organization incidents yet</h2>
-        <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-inkMuted">
-          Incidents captured from your live camera or uploaded video clips will appear here for
-          review, confirmation, or dismissal.
-        </p>
-        <Link
-          href="/demo"
-          className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surfaceAlt px-4 text-xs font-medium transition-colors hover:bg-border/50"
-        >
-          <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          Open Demo Incident
-        </Link>
-      </div>
+      {loading ? (
+        <div className="card-surface p-10 text-center text-xs text-inkMuted">
+          Loading incidents...
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="card-surface p-10 text-center sm:p-12">
+          <ShieldAlert className="mx-auto h-7 w-7 text-inkMuted" aria-hidden="true" />
+          <h2 className="mt-3 text-sm font-semibold">
+            {items.length === 0 ? "No live incidents recorded yet" : "No matching incidents"}
+          </h2>
+          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-inkMuted">
+            {items.length === 0
+              ? "Incidents captured from your live camera will automatically persist here for human review."
+              : "Try clearing your search or status filters."}
+          </p>
+          {items.length === 0 ? (
+            <Link
+              href="/demo"
+              className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surfaceAlt px-4 text-xs font-medium transition-colors hover:bg-border/50"
+            >
+              <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              Open Demo Incident
+            </Link>
+          ) : null}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((item) => (
+            <article key={item.id} className="card-surface p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-ink">
+                    {item.funnel_metrics?.zone_name ?? "Live Zone"} ·{" "}
+                    <span className="font-mono font-normal text-inkMuted">
+                      {new Date(item.created_at).toLocaleString()}
+                    </span>
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-inkMuted">{item.summary}</p>
+                </div>
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                    item.status === "confirmed"
+                      ? "border-ok/40 bg-ok/10 text-ok"
+                      : item.status === "dismissed"
+                        ? "border-severity-critical/40 bg-severity-critical/10 text-severity-critical"
+                        : "border-severity-medium/40 bg-severity-medium/10 text-severity-medium"
+                  }`}
+                >
+                  {item.status === "confirmed"
+                    ? "Confirmed"
+                    : item.status === "dismissed"
+                      ? "Dismissed"
+                      : "Needs Review"}
+                </span>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 text-[11px]">
+                <span className="font-mono text-inkMuted">
+                  {item.funnel_metrics?.model_name ?? "AI"} ·{" "}
+                  {(item.funnel_metrics?.input_tokens ?? 0) +
+                    (item.funnel_metrics?.output_tokens ?? 0)}{" "}
+                  tok · ${(item.funnel_metrics?.estimated_cost_usd ?? 0).toFixed(6)}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={item.status === "confirmed"}
+                    onClick={() => void handleReview(item.id, "confirmed")}
+                    className="inline-flex items-center gap-1 rounded border border-ok/40 bg-ok/10 px-2.5 py-1 text-ok disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    disabled={item.status === "dismissed"}
+                    onClick={() => void handleReview(item.id, "dismissed")}
+                    className="inline-flex items-center gap-1 rounded border border-severity-critical/40 bg-severity-critical/10 px-2.5 py-1 text-severity-critical disabled:opacity-50"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </AppShell>
   );
 }

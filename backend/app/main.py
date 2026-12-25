@@ -14,6 +14,7 @@ from app.core.auth import close_auth_client
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, correlation_id_ctx, get_logger
 from app.db.incidents_repo import IncidentsRepository, InMemoryIncidentsRepository
+from app.db.live_store import close_live_store_client
 from app.db.operations_repo import InMemoryOperationsRepository, OperationsRepository
 from app.db.repository import (
     FoundationRepository,
@@ -58,6 +59,7 @@ def create_app(
         await close_auth_client()
         await close_langfuse_client()
         await close_embedding_client()
+        await close_live_store_client()
         await policies_live.close_rag_http_client()
         if hasattr(app.state.foundation_repo, "aclose"):
             await app.state.foundation_repo.aclose()
