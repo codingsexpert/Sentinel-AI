@@ -98,13 +98,7 @@ export default function DashboardPage() {
         <div className="card-surface p-5">
           <p className="text-xs font-medium text-inkMuted">Needs Review</p>
           <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums">0</p>
-          <Link
-            href="/incidents"
-            className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
-          >
-            Open incident queue
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-          </Link>
+          <p className="mt-2 text-[11px] text-inkMuted">All caught up</p>
         </div>
 
         <div className="card-surface p-5">
@@ -176,20 +170,13 @@ export default function DashboardPage() {
               Start your live camera feed or upload a video clip to generate
               timestamped, evidence-backed alerts.
             </p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            <div className="mt-5 flex justify-center">
               <Link
                 href="/live"
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ok px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90"
               >
                 <Video className="h-3.5 w-3.5" aria-hidden="true" />
                 Start Live Camera
-              </Link>
-              <Link
-                href="/demo"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-4 text-xs font-medium text-ink transition-colors hover:bg-surfaceAlt"
-              >
-                <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                Inspect Demo Incident
               </Link>
             </div>
           </div>

@@ -69,12 +69,6 @@ export default function HomePage() {
             <PlayCircle className="h-4 w-4" aria-hidden="true" />
             Try Demo Mode
           </Link>
-          <Link
-            href="/dashboard"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-border bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-surfaceAlt sm:w-auto"
-          >
-            Open Operations Console
-          </Link>
         </div>
 
         <div className="mt-14 grid gap-4 md:grid-cols-3">

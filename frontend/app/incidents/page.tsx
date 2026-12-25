@@ -14,15 +14,6 @@ export default function IncidentsPage() {
     <AppShell
       title="Incidents & Review Queue"
       subtitle="Search, filter, inspect timestamped evidence, and record human review decisions"
-      actions={
-        <Link
-          href="/demo"
-          className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
-        >
-          <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
-          View Demo Incident
-        </Link>
-      }
     >
       <div className="card-surface mb-4 flex flex-col gap-2 p-3 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative min-w-0 w-full sm:flex-1">

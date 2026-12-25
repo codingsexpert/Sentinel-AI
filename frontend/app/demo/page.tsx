@@ -109,19 +109,6 @@ export default function DemoPage() {
               configured closed hours. No identity or intent is inferred.
             </p>
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              {DEMO_MARKERS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setSeekMs(m.timeMs)}
-                  className="rounded-md border border-accent/35 bg-accent/10 px-2.5 py-1 text-[11px] font-medium text-accent transition-colors hover:bg-accent/20"
-                >
-                  Jump to {m.label}
-                </button>
-              ))}
-            </div>
-
             <div className="mt-4 rounded-md border border-border bg-canvas p-3.5 text-xs">
               <p className="text-[11px] font-medium uppercase tracking-wider text-inkMuted">
                 Matched Policy

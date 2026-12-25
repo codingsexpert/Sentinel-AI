@@ -509,16 +509,7 @@ export default function LiveCameraPage() {
               Stop Camera
             </button>
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={startCamera}
-            className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-ok px-3.5 py-2 text-xs font-semibold text-white hover:opacity-90 sm:w-auto sm:py-1.5"
-          >
-            <Video className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Start Live Camera
-          </button>
-        )
+        ) : undefined
       }
     >
       <div className="mb-4 rounded-md border border-border bg-surface px-3.5 py-2 text-xs text-inkMuted">
