@@ -20,17 +20,17 @@ Turns camera feeds and video clips into verified, policy-grounded incidents for 
 
 > **Responsible AI Scope:** Human-in-the-loop decision support only. No facial recognition, identity matching, emotion/intent inference, or billing code.
 
-## Key Results
+## Measured Metrics
 
-| Metric | Result | Source |
+| Metric | Current Value | Notes |
 | :--- | :--- | :--- |
-| **VLM Input Tokens** | **`-73.1%`** (`1,141 → 307 tok`) | Live `gemini-3.5-flash-lite` + `MEDIA_RESOLUTION_LOW` + ROI crop |
-| **VLM Cost / 10k Calls** | **`-42.3%`** (`$1.89 → $1.09`)* | Linear projection from live single-call token cost |
-| **Embedding Lookup** | **`617 ms → 0.024 ms`** (`$0`) | Live 768-dim `gemini-embedding-001` + LRU TTL cache |
-| **CV Cascade Rules** | **`100% F1`** (vs `50%`, `0 FP`), **`48.2%` skip** | Deterministic `synthetic-v1` suite |
-| **Grounding Verifier** | **`0.0%` leak** (down from `66.7%`) | Deterministic `synthetic-v1` suite (`max_retries=2`) |
+| **VLM Usage** | **`307` input tok · `$0.000109`/call** | Live `gemini-3.5-flash-lite` (`MEDIA_RESOLUTION_LOW` + ROI crop)* |
+| **ROI Zone Crop** | **`3,532 B` JPEG · `5.8 ms`** | `640×360` cropped to zone + 20% margin |
+| **Embedding Lookup** | **`0.024 ms` warm (`617 ms` cold)** | 768-dim `gemini-embedding-001` with LRU TTL cache (`$0`) |
+| **Frame / Cache Gate** | **`48.2%` motion skip · `0.0005 ms` hit** | `synthetic-v1` CV suite · SHA-256 + `dHash64` lookup |
+| **Rule & RAG Quality** | **`100%` F1 · `0` FP · `0` org leaks** | `synthetic-v1` (`100%` Recall@3, `1.00` MRR, `0.0%` citation leaks) |
 
-<sup><i>*Excludes extra savings from motion gating and SHA-256 / perceptual <code>dHash64</code> caching. Full raw reports live in <a href="eval/reports/">eval/reports/</a>. Replace synthetic suites with labeled CCTV footage before citing production detection accuracy.</i></sup>
+<sup><i>*Projected linear rate: <code>$1.09</code> / 10k uncached calls (excludes motion gating and cache hits). Full reports live in <a href="eval/reports/">eval/reports/</a>; replace synthetic suites with labeled CCTV footage before citing production detection accuracy.</i></sup>
 
 ---
 
@@ -44,7 +44,7 @@ flowchart LR
     VER --> LF["Langfuse Traces\n& Feedback"]
 ```
 
-- **Cost-First Cascade:** Browser/OpenCV motion gating skips static frames, ROI cropping cuts JPEG bytes by `57.4%` (`5.8 ms`), and low-res Gemini + 2-tier caching keeps spend bounded (`$0.05/day` prod cap, `$0.00` kill-switch).
+- **Cost-First Cascade:** Browser/OpenCV motion gating skips static frames, ROI cropping outputs compact **`3,532 B` JPEGs (`5.8 ms`)**, and low-res Gemini + 2-tier caching keeps spend bounded (`$0.05/day` prod cap, `$0.00` kill-switch).
 - **Evidence-First Triage:** Footpoint (`bottom-center`) polygon rules, dwell timers, and cooldown dedupe produce timestamped snapshots instead of noisy alerts.
 - **Grounded & Safe:** Supabase Hybrid Search (`pgvector` HNSW + `tsvector` GIN + RRF), prompt-injection guard, per-IP rate limits, and deterministic citation checks ensure zero ungrounded claims.
 
