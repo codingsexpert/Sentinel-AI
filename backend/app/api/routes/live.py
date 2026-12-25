@@ -5,7 +5,7 @@ import re
 from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
@@ -26,11 +26,20 @@ from app.vlm.gemini import (
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/live", tags=["live camera"])
-_live_limiter = SlidingWindowRateLimiter(max_requests=15, window_seconds=60)
+_live_ip_limiter = SlidingWindowRateLimiter(max_requests=6, window_seconds=60)
+_live_global_limiter = SlidingWindowRateLimiter(max_requests=12, window_seconds=60)
+_feedback_ip_limiter = SlidingWindowRateLimiter(max_requests=20, window_seconds=60)
 _response_cache = VlmResponseCache(max_entries=64, ttl_seconds=120, perceptual_max_distance=4)
-_budget_guard = DailyBudgetGuard(daily_budget_usd=0.25)
+_budget_guard = DailyBudgetGuard(daily_budget_usd=0.10)
 
-_MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024  # 2 MB cap
+_MAX_SNAPSHOT_BYTES = 750 * 1024  # 750 KB cost-control cap (compressed JPEGs are ~3-50 KB)
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",", 1)[0].strip() or "unknown"
+    return request.client.host if request.client else "unknown"
 _FORBIDDEN_RE = re.compile(
     r"\b(criminal intent|guilty|thief|shoplifter|identified as)\b", re.I
 )
@@ -97,7 +106,7 @@ def _decode_and_validate_image(raw_b64: str, mime_type: str) -> bytes:
     if len(data) > _MAX_SNAPSHOT_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail="Snapshot exceeds 2 MB cost-control limit.",
+            detail="Snapshot exceeds 750 KB cost-control limit.",
         )
     if mime_type == "image/jpeg" and not data.startswith(b"\xff\xd8\xff"):
         raise HTTPException(
@@ -125,9 +134,11 @@ async def get_live_cost_stats(settings: Settings = Depends(get_settings)) -> dic
 @router.post("/feedback")
 async def submit_live_feedback(
     payload: LiveFeedbackRequest,
+    request: Request,
     settings: Settings = Depends(get_settings),
 ) -> dict:
     """Push human review Confirm (1.0) / Dismiss (0.0) score back to Langfuse."""
+    _feedback_ip_limiter.check(_client_ip(request))
     score_val = 1.0 if payload.decision == "confirmed" else 0.0
     sent = await emit_feedback_score(
         settings=settings,
@@ -142,10 +153,12 @@ async def submit_live_feedback(
 @router.post("/analyze-snapshot", response_model=LiveAnalyzeSnapshotResponse)
 async def analyze_live_snapshot(
     payload: LiveAnalyzeSnapshotRequest,
+    request: Request,
     settings: Settings = Depends(get_settings),
 ) -> LiveAnalyzeSnapshotResponse:
     """Analyze snapshot / 3-frame storyboard with dHash cache, tiered routing & Langfuse."""
-    _live_limiter.check("live-global")
+    _live_ip_limiter.check(_client_ip(request))
+    _live_global_limiter.check("live-global")
     _budget_guard.daily_budget_usd = settings.vlm_daily_budget_usd
     image_bytes = _decode_and_validate_image(payload.image_base64, payload.mime_type)
     mime_type = payload.mime_type
@@ -243,7 +256,7 @@ async def analyze_live_snapshot(
                 primary_model=primary_model,
                 escalation_model="gemini-3.5-flash",
                 temporal_mode=payload.temporal_mode,
-                allow_escalation=payload.allow_escalation,
+                allow_escalation=payload.allow_escalation and settings.vlm_allow_escalation,
             )
         except Exception as exc:
             logger.warning("Live Gemini analysis failed", extra={"extra_fields": {"err": str(exc)}})

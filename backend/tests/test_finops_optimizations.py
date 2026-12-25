@@ -169,3 +169,83 @@ def test_dhash64_no_pillow_deprecation() -> None:
     h = compute_dhash64(_make_jpeg(128, 72))
     assert isinstance(h, int)
     assert isinstance(httpx.Limits(max_connections=1), httpx.Limits)
+
+
+def test_live_route_rate_limit_payload_cap_and_escalation_lock(monkeypatch) -> None:
+    import base64
+
+    from fastapi.testclient import TestClient
+
+    from app.api.routes import live as live_route
+    from app.core.config import Settings
+    from app.main import create_app
+    from app.vlm.gemini import LiveGeminiResult, LiveSnapshotAnalysisSchema
+
+    captured_allow: list[bool] = []
+
+    async def _fake_tiered(**kwargs):
+        captured_allow.append(bool(kwargs.get("allow_escalation")))
+        return LiveGeminiResult(
+            provider="gemini",
+            model_name="gemini-3.5-flash-lite",
+            prompt_version="test",
+            analysis=LiveSnapshotAnalysisSchema(summary="Objective test scene."),
+            input_tokens=300,
+            output_tokens=40,
+            latency_ms=100.0,
+            estimated_cost_usd=0.000046,
+        )
+
+    monkeypatch.setattr(live_route, "analyze_snapshot_tiered", _fake_tiered)
+    live_route._live_ip_limiter._buckets.clear()
+    live_route._live_global_limiter._buckets.clear()
+    live_route._response_cache._store.clear()
+
+    cfg = Settings(
+        _env_file=None,
+        app_env="test",
+        vlm_provider="gemini",
+        vlm_api_key="test-key",
+        vlm_model_name="gemini-3.5-flash-lite",
+        vlm_daily_budget_usd=0.05,
+        vlm_allow_escalation=False,
+    )
+    app = create_app(settings=cfg)
+    small_jpeg = base64.b64encode(_make_jpeg(64, 64)).decode()
+    oversized = base64.b64encode(b"\xff\xd8\xff\xe0" + b"\x00" * (760 * 1024)).decode()
+
+    with TestClient(app) as client:
+        # 1. Server-side vlm_allow_escalation=False overrides client request True
+        r1 = client.post(
+            "/api/v1/live/analyze-snapshot",
+            headers={"x-forwarded-for": "10.0.0.1"},
+            json={"image_base64": small_jpeg, "mime_type": "image/jpeg", "allow_escalation": True},
+        )
+        assert r1.status_code == 200
+        assert captured_allow == [False]
+
+        # 2. Payload > 750 KB rejected with HTTP 413
+        r_big = client.post(
+            "/api/v1/live/analyze-snapshot",
+            headers={"x-forwarded-for": "10.0.0.2"},
+            json={"image_base64": oversized, "mime_type": "image/jpeg"},
+        )
+        assert r_big.status_code == 413
+
+        # 3. Per-IP rate limit blocks after 6 calls/min
+        for _ in range(5):
+            r = client.post(
+                "/api/v1/live/analyze-snapshot",
+                headers={"x-forwarded-for": "10.0.0.1"},
+                json={"image_base64": small_jpeg, "mime_type": "image/jpeg"},
+            )
+            assert r.status_code == 200
+        r_limited = client.post(
+            "/api/v1/live/analyze-snapshot",
+            headers={"x-forwarded-for": "10.0.0.1"},
+            json={"image_base64": small_jpeg, "mime_type": "image/jpeg"},
+        )
+        assert r_limited.status_code == 429
+
+    live_route._live_ip_limiter._buckets.clear()
+    live_route._live_global_limiter._buckets.clear()

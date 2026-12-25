@@ -124,10 +124,13 @@ async def analyze_snapshot_with_gemini(
         trigger_reason=trigger_reason,
         temporal_hint=TEMPORAL_HINT if temporal_mode else "",
     )
+    is_lite = "lite" in model_name.lower()
     gen_config: dict = {
         "temperature": 0.1,
         "responseMimeType": "application/json",
-        "maxOutputTokens": 450,
+        # Non-lite models (e.g. gemini-3.5-flash) spend reasoning tokens inside maxOutputTokens;
+        # use 1024 so structured JSON isn't truncated to ~10 tokens.
+        "maxOutputTokens": 450 if is_lite else 1024,
         "mediaResolution": media_resolution,
     }
     if "2.5-flash" in model_name:

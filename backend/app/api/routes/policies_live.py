@@ -3,11 +3,12 @@ from __future__ import annotations
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from app.agents.prompt_guard import scan_prompt_injection
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import SlidingWindowRateLimiter
 from app.rag.gemini_embeddings import (
     embed_text_gemini,
     rerank_policy_chunks_gemini,
@@ -15,6 +16,15 @@ from app.rag.gemini_embeddings import (
 )
 
 router = APIRouter(prefix="/policies", tags=["hybrid rag live"])
+_rag_ip_limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=60)
+_rag_global_limiter = SlidingWindowRateLimiter(max_requests=20, window_seconds=60)
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",", 1)[0].strip() or "unknown"
+    return request.client.host if request.client else "unknown"
 
 
 class LiveHybridSearchRequest(BaseModel):
@@ -61,9 +71,12 @@ def _supabase_headers(settings: Settings) -> dict[str, str]:
 @router.post("/hybrid-search", response_model=LiveHybridSearchResponse)
 async def live_hybrid_policy_search(
     payload: LiveHybridSearchRequest,
+    request: Request,
     settings: Settings = Depends(get_settings),
 ) -> LiveHybridSearchResponse:
     """2-stage live Hybrid RAG: Gemini 768-dim embedding -> Supabase RRF -> Flash-Lite rerank."""
+    _rag_ip_limiter.check(_client_ip(request))
+    _rag_global_limiter.check("rag-global")
     guard = scan_prompt_injection(payload.query)
     if not settings.supabase_configured or not settings.embedding_api_key:
         raise HTTPException(
