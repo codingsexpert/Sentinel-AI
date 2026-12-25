@@ -1,28 +1,36 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, XCircle, AlertTriangle, FileText } from "lucide-react";
+import { CheckCircle2, XCircle, AlertTriangle, FileText, RotateCcw } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PipelineFunnelCard } from "@/components/PipelineFunnelCard";
 import { IncidentScrubber, type ScrubberMarker } from "@/components/video/IncidentScrubber";
 
+const CLIP_DURATION_MS = 18000;
+
 const DEMO_MARKERS: ScrubberMarker[] = [
-  { id: "e1", label: "Pre-Event", timeMs: 6000, severity: "low" },
-  { id: "e2", label: "Entry", timeMs: 8200, severity: "medium" },
-  { id: "e3", label: "Peak Dwell", timeMs: 11400, severity: "high" },
-  { id: "e4", label: "Post-Event", timeMs: 15000, severity: "low" },
+  { id: "e1", label: "Pre-Event", timeMs: 3000, severity: "low" },
+  { id: "e2", label: "Entry", timeMs: 6200, severity: "medium" },
+  { id: "e3", label: "Peak Dwell", timeMs: 9400, severity: "high" },
+  { id: "e4", label: "Post-Event", timeMs: 14000, severity: "low" },
 ];
 
+// 18s clip @ 2 FPS = 36 sampled frames; cost matches live measured Gemini 3.5 Flash-Lite rate.
 const DEMO_FUNNEL = {
-  total_sampled_frames: 60,
-  motion_passed_frames: 14,
-  motion_skipped_frames: 46,
-  cv_inferred_frames: 14,
-  candidate_events_raw: 9,
+  total_sampled_frames: 36,
+  motion_passed_frames: 12,
+  motion_skipped_frames: 24,
+  cv_inferred_frames: 12,
+  candidate_events_raw: 7,
   incidents_after_dedupe: 1,
   vlm_calls: 1,
-  estimated_cost_usd: 0.0018,
+  estimated_cost_usd: 0.000109,
 };
+
+const INITIAL_AUDIT = [
+  "00:06.2 — Track #1 entered Restricted Bay A",
+  "00:09.4 — Incident created (3.2s dwell verified, 1 AI call, matched SOP-104)",
+];
 
 const DISMISS_REASONS = [
   { value: "shadow_glare", label: "Shadow / Glare" },
@@ -47,24 +55,43 @@ const STATUS_BADGE: Record<"pending" | "confirmed" | "dismissed", { label: strin
   },
 };
 
+function fmtOffset(ms: number): string {
+  const s = Math.max(0, ms) / 1000;
+  return `00:${s.toFixed(1).padStart(4, "0")}`;
+}
+
 export default function DemoPage() {
-  const [seekMs, setSeekMs] = useState(11400);
+  const [seekMs, setSeekMs] = useState(9400);
   const [decision, setDecision] = useState<"pending" | "confirmed" | "dismissed">("pending");
   const [dismissReason, setDismissReason] = useState("shadow_glare");
-  const [audit, setAudit] = useState<string[]>([
-    "00:08.2 — Candidate created (Track #1 inside Restricted Bay A, dwell 3.2s)",
-    "00:11.4 — Storyboard generated (1 VLM call, matched SOP-104)",
-  ]);
+  const [lastDismissedReason, setLastDismissedReason] = useState<string | null>(null);
+  const [audit, setAudit] = useState<string[]>(INITIAL_AUDIT);
 
   function handleDecision(next: "confirmed" | "dismissed") {
+    // Prevent duplicate identical entries when clicking the same action repeatedly
+    if (next === "confirmed" && decision === "confirmed") return;
+    if (next === "dismissed" && decision === "dismissed" && lastDismissedReason === dismissReason) {
+      return;
+    }
+
     setDecision(next);
     const reasonLabel =
       DISMISS_REASONS.find((r) => r.value === dismissReason)?.label ?? dismissReason;
-    const label =
+    if (next === "dismissed") setLastDismissedReason(dismissReason);
+    else setLastDismissedReason(null);
+
+    const entry =
       next === "confirmed"
-        ? "Reviewer confirmed incident."
-        : `Reviewer dismissed incident (${reasonLabel}).`;
-    setAudit((prev) => [...prev, `${new Date().toISOString().slice(11, 19)} UTC — ${label}`]);
+        ? `${fmtOffset(seekMs)} — Reviewer confirmed incident`
+        : `${fmtOffset(seekMs)} — Reviewer dismissed incident (${reasonLabel})`;
+    setAudit((prev) => [...prev, entry]);
+  }
+
+  function handleReset() {
+    setDecision("pending");
+    setLastDismissedReason(null);
+    setSeekMs(9400);
+    setAudit(INITIAL_AUDIT);
   }
 
   const badge = STATUS_BADGE[decision];
@@ -85,7 +112,7 @@ export default function DemoPage() {
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           <IncidentScrubber
-            durationMs={24000}
+            durationMs={CLIP_DURATION_MS}
             markers={DEMO_MARKERS}
             selectedMs={seekMs}
             onSeek={setSeekMs}
@@ -105,8 +132,8 @@ export default function DemoPage() {
 
             <p className="mt-3 text-sm leading-relaxed text-ink">
               A tracked person (anonymous <strong>Track #1</strong>) crossed into{" "}
-              <strong>Restricted Bay A</strong> and remained inside for 3.2 seconds during
-              configured closed hours. No identity or intent is inferred.
+              <strong>Restricted Bay A</strong> at <strong>00:06.2</strong> and remained inside for{" "}
+              <strong>3.2 seconds</strong> before exiting. No identity or intent is inferred.
             </p>
 
             <div className="mt-4 rounded-md border border-border bg-canvas p-3.5 text-xs">
@@ -132,41 +159,53 @@ export default function DemoPage() {
               <h3 className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
                 Human Review
               </h3>
-              <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}>
-                {badge.label}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${badge.cls}`}>
+                  {badge.label}
+                </span>
+                {decision !== "pending" ? (
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    title="Reset demo state"
+                    className="rounded-md border border-border bg-surfaceAlt p-1 text-inkMuted transition-colors hover:text-ink"
+                    aria-label="Reset demo"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </div>
             </div>
 
-            <div className="mt-3">
-              <label className="block text-[11px] text-inkMuted" htmlFor="dismiss-reason">
-                Dismiss reason (improves rule tuning)
-              </label>
-              <select
-                id="dismiss-reason"
-                value={dismissReason}
-                onChange={(e) => setDismissReason(e.target.value)}
-                className="ui-select mt-1 w-full"
-              >
-                {DISMISS_REASONS.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {decision !== "confirmed" ? (
+              <div className="mt-3">
+                <label className="block text-[11px] text-inkMuted" htmlFor="dismiss-reason">
+                  Dismiss reason (improves rule tuning)
+                </label>
+                <select
+                  id="dismiss-reason"
+                  value={dismissReason}
+                  onChange={(e) => setDismissReason(e.target.value)}
+                  className="ui-select mt-1 w-full"
+                >
+                  {DISMISS_REASONS.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
 
             <div className="mt-3 flex gap-2">
               <button
                 type="button"
                 onClick={() => handleDecision("confirmed")}
-                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold transition-opacity ${
-                  decision === "confirmed"
-                    ? "bg-ok text-white ring-2 ring-ok/40"
-                    : "bg-ok/90 text-white hover:opacity-90"
-                }`}
+                disabled={decision === "confirmed"}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-ok px-3 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-60"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Confirm
+                {decision === "confirmed" ? "Confirmed" : "Confirm"}
               </button>
               <button
                 type="button"
@@ -178,7 +217,7 @@ export default function DemoPage() {
                 }`}
               >
                 <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                Dismiss
+                {decision === "dismissed" ? "Dismissed" : "Dismiss"}
               </button>
             </div>
           </div>

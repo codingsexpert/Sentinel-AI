@@ -16,6 +16,11 @@ function pctOf(value: number, total: number): number {
   return Math.max(4, Math.min(100, Math.round((value / total) * 100)));
 }
 
+function formatCost(usd: number): string {
+  if (usd > 0 && usd < 0.001) return `$${usd.toFixed(6)}`;
+  return `$${usd.toFixed(4)}`;
+}
+
 export function PipelineFunnelCard({ metrics }: { metrics: FunnelMetrics }) {
   const total = metrics.total_sampled_frames;
   const skipPct = total > 0 ? Math.round((metrics.motion_skipped_frames / total) * 100) : 0;
@@ -50,7 +55,7 @@ export function PipelineFunnelCard({ metrics }: { metrics: FunnelMetrics }) {
       color: "bg-ok",
     },
     {
-      label: "VLM Analysis Calls",
+      label: "AI Analysis Calls",
       value: metrics.vlm_calls,
       icon: Sparkles,
       barPct: pctOf(metrics.vlm_calls, total),
@@ -90,9 +95,9 @@ export function PipelineFunnelCard({ metrics }: { metrics: FunnelMetrics }) {
       </div>
 
       <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs">
-        <span className="text-inkMuted">Estimated VLM cost</span>
+        <span className="text-inkMuted">Estimated AI cost</span>
         <span className="font-mono font-semibold text-ink">
-          ${metrics.estimated_cost_usd.toFixed(4)}
+          {formatCost(metrics.estimated_cost_usd)}
         </span>
       </div>
     </div>
