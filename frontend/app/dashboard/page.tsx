@@ -146,7 +146,9 @@ export default function DashboardPage() {
           </p>
           <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-inkMuted">
             <ShieldCheck className="h-3.5 w-3.5 text-ok" aria-hidden="true" />
-            Flash-Lite · Human review
+            {health?.vlm_provider === "gemini"
+              ? "Flash-Lite · Human review"
+              : "Mock mode · Human review"}
           </p>
         </div>
       </div>

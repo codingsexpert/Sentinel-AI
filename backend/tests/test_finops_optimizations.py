@@ -249,3 +249,10 @@ def test_live_route_rate_limit_payload_cap_and_escalation_lock(monkeypatch) -> N
 
     live_route._live_ip_limiter._buckets.clear()
     live_route._live_global_limiter._buckets.clear()
+
+
+def test_zero_daily_budget_acts_as_kill_switch() -> None:
+    from app.vlm.budget import DailyBudgetGuard
+
+    guard = DailyBudgetGuard(daily_budget_usd=0.0)
+    assert guard.has_budget() is False

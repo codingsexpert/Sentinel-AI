@@ -58,6 +58,7 @@ def create_app(
         await close_auth_client()
         await close_langfuse_client()
         await close_embedding_client()
+        await policies_live.close_rag_http_client()
         if hasattr(app.state.foundation_repo, "aclose"):
             await app.state.foundation_repo.aclose()
 

@@ -5,7 +5,7 @@ import io
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 
 
 def compute_dhash64(image_bytes: bytes) -> int | None:
@@ -150,9 +150,9 @@ class VlmResponseCache:
 class DailyBudgetGuard:
     """Hard daily spend circuit-breaker + FinOps cache/routing telemetry."""
 
-    def __init__(self, daily_budget_usd: float = 0.25) -> None:
+    def __init__(self, daily_budget_usd: float = 0.10) -> None:
         self.daily_budget_usd = max(0.0, daily_budget_usd)
-        self._day: date = date.today()
+        self._day: date = datetime.now(UTC).date()
         self.calls: int = 0
         self.cache_hits: int = 0
         self.exact_cache_hits: int = 0
@@ -164,7 +164,7 @@ class DailyBudgetGuard:
         self.saved_cost_usd: float = 0.0
 
     def _roll_day_if_needed(self) -> None:
-        today = date.today()
+        today = datetime.now(UTC).date()
         if today != self._day:
             self._day = today
             self.calls = 0
@@ -179,8 +179,7 @@ class DailyBudgetGuard:
 
     def has_budget(self) -> bool:
         self._roll_day_if_needed()
-        if self.daily_budget_usd == 0.0:
-            return True
+        # 0.0 acts as a strict emergency kill-switch (blocks all paid VLM calls).
         return self.total_cost_usd < self.daily_budget_usd
 
     def record_call(

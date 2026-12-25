@@ -218,12 +218,14 @@ async def analyze_live_snapshot(
         primary_model = settings.vlm_model_name or "gemini-3.5-flash-lite"
 
         # 1. Two-tier cache: exact SHA-256 + 64-bit perceptual dHash
-        exact_key = _response_cache.fingerprint(image_bytes, payload.zone_name, primary_model)
+        # Scope cache by temporal mode so single-frame entries never hit 3-frame storyboards.
+        cache_scope = f"{payload.zone_name}|{'temporal' if payload.temporal_mode else 'single'}"
+        exact_key = _response_cache.fingerprint(image_bytes, cache_scope, primary_model)
         dhash = compute_dhash64(image_bytes)
         cached, hit_kind = _response_cache.lookup(
             exact_key=exact_key,
             dhash=dhash,
-            zone_name=payload.zone_name,
+            zone_name=cache_scope,
             model_name=primary_model,
         )
         if cached is not None and hit_kind is not None:
@@ -327,7 +329,7 @@ async def analyze_live_snapshot(
             exact_key,
             {**resp_dict, "_orig_cost_usd": res.estimated_cost_usd},
             avoided_cost_usd=res.estimated_cost_usd,
-            zone_name=payload.zone_name,
+            zone_name=cache_scope,
             model_name=primary_model,
             dhash=dhash,
         )
