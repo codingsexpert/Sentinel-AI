@@ -17,7 +17,7 @@ def _get_client() -> httpx.AsyncClient:
     global _langfuse_client
     if _langfuse_client is None or _langfuse_client.is_closed:
         _langfuse_client = httpx.AsyncClient(
-            timeout=5.0,
+            timeout=8.0,
             limits=httpx.Limits(max_connections=8, max_keepalive_connections=4),
         )
     return _langfuse_client
@@ -136,10 +136,18 @@ async def emit_trace_and_generation(
             return tid
         logger.warning(
             "Langfuse trace ingestion non-2xx",
-            extra={"extra_fields": {"status_code": resp.status_code}},
+            extra={
+                "extra_fields": {
+                    "status_code": resp.status_code,
+                    "detail": resp.text[:200],
+                }
+            },
         )
-    except Exception:
-        logger.warning("Langfuse trace emission skipped due to network error")
+    except Exception as exc:
+        logger.warning(
+            "Langfuse trace emission skipped due to network error",
+            extra={"extra_fields": {"err": str(exc)[:160]}},
+        )
     return None
 
 

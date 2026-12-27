@@ -65,7 +65,7 @@ flowchart LR
 ```bash
 # 1. Backend (:8000)
 cd backend && uv venv .venv && uv pip install --python .venv/bin/python -e ".[dev]"
-.venv/bin/ruff check . && .venv/bin/pytest -q          # 33 passed
+.venv/bin/ruff check . && .venv/bin/pytest -q          # 38 passed
 .venv/bin/uvicorn app.main:app --reload --port 8000
 
 # 2. Frontend (:3000)

@@ -109,12 +109,29 @@ async def live_hybrid_policy_search(
     org_id = str(payload.organization_id) if payload.organization_id else None
     if not org_id:
         # Resolve default demo org if caller didn't specify one
-        org_res = await client.get(
-            f"{base_rest}/organizations",
-            headers=headers,
-            params={"is_demo": "eq.true", "select": "id", "limit": "1"},
-        )
-        rows = org_res.json() if org_res.status_code == 200 else []
+        try:
+            org_res = await client.get(
+                f"{base_rest}/organizations",
+                headers=headers,
+                params={"is_demo": "eq.true", "select": "id", "limit": "1"},
+            )
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Unable to reach policy database. Please try again.",
+            ) from exc
+        if org_res.status_code >= 400:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Policy database lookup failed ({org_res.status_code}).",
+            )
+        try:
+            rows = org_res.json() or []
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Unexpected response from policy database.",
+            ) from exc
         if not rows:
             return LiveHybridSearchResponse(
                 source="supabase_hybrid_rpc",
@@ -127,30 +144,54 @@ async def live_hybrid_policy_search(
         org_id = rows[0]["id"]
 
     embed_model = settings.embedding_model or "gemini-embedding-001"
-    query_vec, embed_cache_hit = await embed_text_gemini(
-        text=guard.sanitized_text,
-        api_key=settings.embedding_api_key,
-        model_name=embed_model,
-        dimensions=768,
-    )
+    try:
+        query_vec, embed_cache_hit = await embed_text_gemini(
+            text=guard.sanitized_text,
+            api_key=settings.embedding_api_key,
+            model_name=embed_model,
+            dimensions=768,
+        )
+    except Exception as exc:
+        msg = str(exc)
+        code = (
+            status.HTTP_429_TOO_MANY_REQUESTS
+            if "429" in msg or "RESOURCE_EXHAUSTED" in msg
+            else status.HTTP_502_BAD_GATEWAY
+        )
+        raise HTTPException(
+            status_code=code,
+            detail=f"Embedding service failed: {msg[:200]}",
+        ) from exc
 
-    rpc_res = await client.post(
-        f"{base_rest}/rpc/match_policy_chunks_hybrid",
-        headers=headers,
-        json={
-            "target_org_id": org_id,
-            "query_text": guard.sanitized_text,
-            "query_embedding": query_vec,
-            "match_count": max(payload.top_k * 3, 6) if payload.use_reranker else payload.top_k,
-            "rrf_k": 60,
-        },
-    )
+    try:
+        rpc_res = await client.post(
+            f"{base_rest}/rpc/match_policy_chunks_hybrid",
+            headers=headers,
+            json={
+                "target_org_id": org_id,
+                "query_text": guard.sanitized_text,
+                "query_embedding": query_vec,
+                "match_count": max(payload.top_k * 3, 6) if payload.use_reranker else payload.top_k,
+                "rrf_k": 60,
+            },
+        )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Policy search database request timed out. Please retry.",
+        ) from exc
     if rpc_res.status_code >= 400:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"Supabase hybrid RPC failed ({rpc_res.status_code}).",
         )
-    candidates = rpc_res.json() or []
+    try:
+        candidates = rpc_res.json() or []
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Unexpected response from policy search RPC.",
+        ) from exc
 
     reranked = candidates[: payload.top_k]
     reranker_used = False

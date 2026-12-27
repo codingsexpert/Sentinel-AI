@@ -5,13 +5,14 @@ import {
   Camera,
   CheckCircle2,
   Loader2,
+  RefreshCw,
   Sparkles,
   Square,
   Video,
   XCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { API_BASE_URL } from "@/lib/api/client";
+import { API_BASE_URL, readJsonSafe } from "@/lib/api/client";
 
 interface ZoneRect {
   x1: number;
@@ -66,6 +67,7 @@ interface LiveIncident {
   dwellSeconds: number;
   snapshotDataUrl: string;
   triggerReason: string;
+  temporalMode?: boolean;
   reviewStatus: "needs_review" | "confirmed" | "dismissed";
   aiResult?: GeminiAnalysis;
   aiError?: string;
@@ -88,7 +90,9 @@ export default function LiveCameraPage() {
   const lastTriggerRef = useRef<number>(0);
 
   const [active, setActive] = useState(false);
+  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
   const [camError, setCamError] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const [zone, setZone] = useState<ZoneRect>(DEFAULT_ZONE);
   const [motionThreshold, setMotionThreshold] = useState(14);
   const [minDwellSec, setMinDwellSec] = useState(1.5);
@@ -162,10 +166,13 @@ export default function LiveCameraPage() {
     };
   }, [stopCamera]);
 
-  async function startCamera() {
+  async function startCamera(nextFacing?: "user" | "environment") {
+    const targetFacing = nextFacing ?? facingMode;
     setCamError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCamError("Camera API unavailable in this browser. Open on http://localhost:3000.");
+      setCamError(
+        "Camera API unavailable in this browser. Open this page over HTTPS (or localhost) in a modern browser."
+      );
       return;
     }
     // Always release any prior stream before opening a new one.
@@ -173,7 +180,11 @@ export default function LiveCameraPage() {
     const myToken = startTokenRef.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+        video: {
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          facingMode: { ideal: targetFacing },
+        },
         audio: false,
       });
 
@@ -231,12 +242,16 @@ export default function LiveCameraPage() {
     canvas.height = Math.round((video.videoHeight / video.videoWidth) * 512) || 288;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    // Mirror horizontal draw to match front camera preview
-    ctx.save();
-    ctx.translate(canvas.width, 0);
-    ctx.scale(-1, 1);
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    ctx.restore();
+    // Mirror horizontal draw only on front ("user") camera to match preview
+    if (facingMode === "user") {
+      ctx.save();
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    } else {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    }
 
     // Burn in restricted zone rectangle + UTC timestamp (evidence integrity)
     ctx.strokeStyle = "#EF4444";
@@ -254,7 +269,7 @@ export default function LiveCameraPage() {
     ctx.fillText(`CAM · ${new Date().toISOString().slice(11, 19)}Z`, 10, 19);
 
     return canvas.toDataURL("image/jpeg", 0.68);
-  }, [zone]);
+  }, [zone, facingMode]);
 
   // Stitch rolling 3-frame temporal storyboard (t-2s | t0 | t+2s) into 1 composite JPEG
   const captureTemporalStoryboard = useCallback(async (): Promise<{
@@ -337,13 +352,10 @@ export default function LiveCameraPage() {
             zone_rect: zone,
           }),
         });
-      const body = await response.json();
-      if (!response.ok) {
-        throw new Error(body?.detail || `HTTP ${response.status}`);
-      }
+      const body = await readJsonSafe<GeminiAnalysis>(response);
       setIncidents((prev) =>
         prev.map((i) =>
-          i.id === incidentId ? { ...i, aiLoading: false, aiResult: body as GeminiAnalysis } : i
+          i.id === incidentId ? { ...i, aiLoading: false, aiResult: body } : i
         )
       );
       void refreshCostStats();
@@ -374,12 +386,16 @@ export default function LiveCameraPage() {
 
       const sw = sample.width;
       const sh = sample.height;
-      // Mirror horizontally to match preview & zone overlay
-      ctx.save();
-      ctx.translate(sw, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(video, 0, 0, sw, sh);
-      ctx.restore();
+      // Mirror horizontally only on front camera to match preview & zone overlay
+      if (facingMode === "user") {
+        ctx.save();
+        ctx.translate(sw, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, sw, sh);
+        ctx.restore();
+      } else {
+        ctx.drawImage(video, 0, 0, sw, sh);
+      }
       const img = ctx.getImageData(0, 0, sw, sh).data;
       const len = sw * sh;
       // Double-buffer reusable TypedArrays to eliminate 2 FPS GC allocation churn
@@ -461,7 +477,43 @@ export default function LiveCameraPage() {
     }, 500);
 
     return () => window.clearInterval(interval);
-  }, [active, zone, motionThreshold, minDwellSec, cooldownSec, captureSnapshotDataUrl]);
+  }, [active, facingMode, zone, motionThreshold, minDwellSec, cooldownSec, captureSnapshotDataUrl]);
+
+  async function handleLiveReview(inc: LiveIncident, decision: "confirmed" | "dismissed") {
+    const previous = inc.reviewStatus;
+    setReviewError(null);
+    setIncidents((prev) =>
+      prev.map((x) => (x.id === inc.id ? { ...x, reviewStatus: decision } : x))
+    );
+    void sendFeedbackToLangfuse(inc.aiResult?.langfuse_trace_id, decision);
+    if (!inc.aiResult?.persisted_incident_id) return;
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/api/v1/live/incidents/${inc.aiResult.persisted_incident_id}/review`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ decision }),
+        }
+      );
+      await readJsonSafe(res);
+    } catch (err: unknown) {
+      setIncidents((prev) =>
+        prev.map((x) => (x.id === inc.id ? { ...x, reviewStatus: previous } : x))
+      );
+      setReviewError(
+        err instanceof Error ? `Could not save review: ${err.message}` : "Could not save review."
+      );
+    }
+  }
+
+  async function handleFlipCamera() {
+    const next = facingMode === "user" ? "environment" : "user";
+    setFacingMode(next);
+    if (active) {
+      await startCamera(next);
+    }
+  }
 
   async function handleManualCapture() {
     const built = await captureTemporalStoryboard();
@@ -477,6 +529,7 @@ export default function LiveCameraPage() {
       triggerReason: built.temporalMode
         ? "3-Frame Sequence"
         : "Manual Capture",
+      temporalMode: built.temporalMode,
       reviewStatus: "needs_review",
     };
     setIncidents((prev) => [item, ...prev].slice(0, 12));
@@ -503,6 +556,16 @@ export default function LiveCameraPage() {
             </button>
             <button
               type="button"
+              onClick={() => void handleFlipCamera()}
+              className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-surfaceAlt px-2.5 py-2 text-xs font-medium text-ink hover:bg-border/60 sm:py-1.5"
+              aria-label="Switch camera"
+              title="Switch front / rear camera"
+            >
+              <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Flip</span>
+            </button>
+            <button
+              type="button"
               onClick={stopCamera}
               className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-severity-critical/40 bg-severity-critical/10 px-3 py-2 text-xs font-medium text-severity-critical sm:flex-none sm:py-1.5"
             >
@@ -525,19 +588,25 @@ export default function LiveCameraPage() {
         </div>
       ) : null}
 
+      {reviewError ? (
+        <div className="mb-4 rounded-md border border-severity-medium/40 bg-severity-medium/10 px-4 py-2.5 text-xs text-severity-medium">
+          {reviewError}
+        </div>
+      ) : null}
+
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         {/* Live Video Feed */}
         <div className="space-y-4">
-          <div className="relative overflow-hidden rounded-lg border border-border bg-[#090B0E]">
+          <div className={`relative overflow-hidden rounded-lg border border-border bg-[#090B0E] ${!active ? "min-h-[250px] sm:min-h-0" : ""}`}>
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
-              className="aspect-video w-full -scale-x-100 object-cover"
+              className={`aspect-video w-full object-cover ${facingMode === "user" ? "-scale-x-100" : ""}`}
             />
             {!active ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/95 p-4 text-center sm:p-6">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/95 p-5 text-center sm:p-6">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-surfaceAlt text-inkMuted ring-1 ring-border sm:h-12 sm:w-12">
                   <Camera className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
                 </div>
@@ -548,7 +617,7 @@ export default function LiveCameraPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={startCamera}
+                  onClick={() => void startCamera()}
                   className="mt-3.5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-ok px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 sm:mt-4"
                 >
                   <Video className="h-4 w-4" aria-hidden="true" />
@@ -665,7 +734,8 @@ export default function LiveCameraPage() {
                             analyzeIncidentWithGemini(
                               inc.id,
                               inc.snapshotDataUrl,
-                              inc.triggerReason
+                              inc.triggerReason,
+                              Boolean(inc.temporalMode)
                             )
                           }
                           className="inline-flex items-center gap-1 rounded bg-accent px-2.5 py-1 font-medium text-white hover:opacity-90 disabled:opacity-50"
@@ -679,24 +749,7 @@ export default function LiveCameraPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setIncidents((prev) =>
-                              prev.map((x) =>
-                                x.id === inc.id ? { ...x, reviewStatus: "confirmed" } : x
-                              )
-                            );
-                            void sendFeedbackToLangfuse(inc.aiResult?.langfuse_trace_id, "confirmed");
-                            if (inc.aiResult?.persisted_incident_id) {
-                              void fetch(
-                                `${API_BASE_URL}/api/v1/live/incidents/${inc.aiResult.persisted_incident_id}/review`,
-                                {
-                                  method: "PATCH",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({ decision: "confirmed" }),
-                                }
-                              ).catch(() => {});
-                            }
-                          }}
+                          onClick={() => void handleLiveReview(inc, "confirmed")}
                           className="inline-flex items-center gap-1 rounded border border-ok/40 bg-ok/10 px-2.5 py-1 text-ok"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
@@ -704,24 +757,7 @@ export default function LiveCameraPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setIncidents((prev) =>
-                              prev.map((x) =>
-                                x.id === inc.id ? { ...x, reviewStatus: "dismissed" } : x
-                              )
-                            );
-                            void sendFeedbackToLangfuse(inc.aiResult?.langfuse_trace_id, "dismissed");
-                            if (inc.aiResult?.persisted_incident_id) {
-                              void fetch(
-                                `${API_BASE_URL}/api/v1/live/incidents/${inc.aiResult.persisted_incident_id}/review`,
-                                {
-                                  method: "PATCH",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({ decision: "dismissed" }),
-                                }
-                              ).catch(() => {});
-                            }
-                          }}
+                          onClick={() => void handleLiveReview(inc, "dismissed")}
                           className="inline-flex items-center gap-1 rounded border border-severity-critical/40 bg-severity-critical/10 px-2.5 py-1 text-severity-critical"
                         >
                           <XCircle className="h-3.5 w-3.5" />

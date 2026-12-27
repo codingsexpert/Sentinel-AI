@@ -30,11 +30,14 @@ export default function BenchmarksPage() {
       </div>
 
       <div className="space-y-6">
-        <section className="card-surface p-4 sm:p-5">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <BarChart3 className="h-4 w-4 text-accent" aria-hidden="true" />
-            1. CV Cascade &amp; Rule Accuracy
-          </h2>
+        <section className="card-surface min-w-0 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              <BarChart3 className="h-4 w-4 text-accent" aria-hidden="true" />
+              1. CV Cascade &amp; Rule Accuracy
+            </h2>
+            <span className="text-[10px] text-inkMuted sm:hidden">Swipe table →</span>
+          </div>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[700px] text-left text-xs">
               <thead className="border-b border-border text-inkMuted">
@@ -93,9 +96,12 @@ export default function BenchmarksPage() {
           </div>
         </section>
 
-        <div className="grid items-stretch gap-6 lg:grid-cols-2">
-          <section className="card-surface flex flex-col p-5">
-            <h2 className="text-sm font-semibold">2. Hybrid Policy Retrieval</h2>
+        <div className="grid min-w-0 items-stretch gap-6 lg:grid-cols-2">
+          <section className="card-surface flex min-w-0 flex-col p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">2. Hybrid Policy Retrieval</h2>
+              <span className="text-[10px] text-inkMuted sm:hidden">Swipe →</span>
+            </div>
             <div className="mt-4 flex-1 overflow-x-auto">
               <table className="w-full min-w-[360px] text-left text-xs">
                 <thead className="border-b border-border text-inkMuted">
@@ -122,9 +128,9 @@ export default function BenchmarksPage() {
             </div>
           </section>
 
-          <section className="card-surface flex flex-col p-5">
+          <section className="card-surface flex min-w-0 flex-col p-4 sm:p-5">
             <h2 className="text-sm font-semibold">3. Grounding Verification Guardrails</h2>
-            <dl className="mt-4 grid flex-1 grid-cols-2 gap-3 text-xs">
+            <dl className="mt-4 grid flex-1 grid-cols-1 gap-3 text-xs sm:grid-cols-2">
               <div className="rounded-lg border border-severity-critical/20 bg-canvas p-3.5">
                 <dt className="text-inkMuted">Baseline Leak Rate</dt>
                 <dd className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-severity-critical">

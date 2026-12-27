@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, PlayCircle, Search, ShieldAlert, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, PlayCircle, Search, ShieldAlert, XCircle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { API_BASE_URL } from "@/lib/api/client";
+import { API_BASE_URL, readJsonSafe } from "@/lib/api/client";
 
 interface PersistedIncident {
   id: string;
@@ -28,16 +28,21 @@ export default function IncidentsPage() {
   const [severityFilter, setSeverityFilter] = useState("all");
   const [items, setItems] = useState<PersistedIncident[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   const loadIncidents = useCallback(async () => {
+    setError(null);
     try {
       const res = await fetch(`${API_BASE_URL}/api/v1/live/incidents`, { cache: "no-store" });
-      if (res.ok) {
-        const body = await res.json();
-        setItems(Array.isArray(body?.items) ? body.items : []);
-      }
-    } catch {
-      // keep empty state on network error
+      const body = await readJsonSafe<{ items?: PersistedIncident[] }>(res);
+      setItems(Array.isArray(body?.items) ? body.items : []);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? `Could not load incidents: ${err.message}`
+          : "Could not load incidents. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -48,19 +53,26 @@ export default function IncidentsPage() {
   }, [loadIncidents]);
 
   async function handleReview(id: string, decision: "confirmed" | "dismissed") {
+    setError(null);
+    setReviewingId(id);
     try {
       const res = await fetch(`${API_BASE_URL}/api/v1/live/incidents/${id}/review`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ decision }),
       });
-      if (res.ok) {
-        setItems((prev) =>
-          prev.map((item) => (item.id === id ? { ...item, status: decision } : item))
-        );
-      }
-    } catch {
-      // ignore transient error
+      await readJsonSafe(res);
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status: decision } : item))
+      );
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? `Could not update review status: ${err.message}`
+          : "Could not update review status."
+      );
+    } finally {
+      setReviewingId(null);
     }
   }
 
@@ -123,11 +135,30 @@ export default function IncidentsPage() {
         </div>
       </div>
 
+      {error ? (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-severity-critical/30 bg-severity-critical/10 px-4 py-2.5 text-xs text-severity-critical">
+          <span className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              void loadIncidents();
+            }}
+            className="shrink-0 rounded border border-severity-critical/40 px-2.5 py-1 text-[11px] font-medium hover:bg-severity-critical/10"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
+
       {loading ? (
         <div className="card-surface p-10 text-center text-xs text-inkMuted">
           Loading incidents...
         </div>
-      ) : filtered.length === 0 ? (
+      ) : error && items.length === 0 ? null : filtered.length === 0 ? (
         <div className="card-surface p-10 text-center sm:p-12">
           <ShieldAlert className="mx-auto h-7 w-7 text-inkMuted" aria-hidden="true" />
           <h2 className="mt-3 text-sm font-semibold">
@@ -188,7 +219,7 @@ export default function IncidentsPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={item.status === "confirmed"}
+                    disabled={item.status === "confirmed" || reviewingId === item.id}
                     onClick={() => void handleReview(item.id, "confirmed")}
                     className="inline-flex items-center gap-1 rounded border border-ok/40 bg-ok/10 px-2.5 py-1 text-ok disabled:opacity-50"
                   >
@@ -197,7 +228,7 @@ export default function IncidentsPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={item.status === "dismissed"}
+                    disabled={item.status === "dismissed" || reviewingId === item.id}
                     onClick={() => void handleReview(item.id, "dismissed")}
                     className="inline-flex items-center gap-1 rounded border border-severity-critical/40 bg-severity-critical/10 px-2.5 py-1 text-severity-critical disabled:opacity-50"
                   >

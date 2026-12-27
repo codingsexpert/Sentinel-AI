@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Camera, CheckCircle2, FileVideo, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ZoneDrawer, type SavedZone } from "@/components/canvas/ZoneDrawer";
@@ -74,28 +74,68 @@ async function inspectVideoMagicBytes(file: File): Promise<UploadCheckResult> {
   };
 }
 
+const STORAGE_KEY_CAMERAS = "sentinelai-local-cameras-v1";
+const STORAGE_KEY_ZONES = "sentinelai-local-zones-v1";
+
+const INITIAL_ZONES: Record<string, SavedZone[]> = {
+  "cam-demo-north": [
+    {
+      id: "z-init-1",
+      name: "Restricted Bay",
+      shapeType: "polygon",
+      zoneType: "restricted",
+      coordinates: [
+        { x: 0.25, y: 0.35 },
+        { x: 0.72, y: 0.35 },
+        { x: 0.78, y: 0.85 },
+        { x: 0.2, y: 0.85 },
+      ],
+    },
+  ],
+};
+
 export default function CamerasPage() {
   const [cameras, setCameras] = useState<CameraItem[]>(INITIAL_CAMERAS);
   const [selectedId, setSelectedId] = useState<string>(INITIAL_CAMERAS[0].id);
   const [newName, setNewName] = useState("");
   const [newLocation, setNewLocation] = useState("");
-  const [zonesByCam, setZonesByCam] = useState<Record<string, SavedZone[]>>({
-    "cam-demo-north": [
-      {
-        id: "z-init-1",
-        name: "Restricted Bay",
-        shapeType: "polygon",
-        zoneType: "restricted",
-        coordinates: [
-          { x: 0.25, y: 0.35 },
-          { x: 0.72, y: 0.35 },
-          { x: 0.78, y: 0.85 },
-          { x: 0.2, y: 0.85 },
-        ],
-      },
-    ],
-  });
+  const [zonesByCam, setZonesByCam] = useState<Record<string, SavedZone[]>>(INITIAL_ZONES);
+  const [hydrated, setHydrated] = useState(false);
   const [uploadCheck, setUploadCheck] = useState<UploadCheckResult | null>(null);
+
+  useEffect(() => {
+    try {
+      const savedCams = localStorage.getItem(STORAGE_KEY_CAMERAS);
+      const savedZones = localStorage.getItem(STORAGE_KEY_ZONES);
+      if (savedCams) {
+        const parsed = JSON.parse(savedCams) as CameraItem[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setCameras(parsed);
+          setSelectedId(parsed[0].id);
+        }
+      }
+      if (savedZones) {
+        const parsedZones = JSON.parse(savedZones) as Record<string, SavedZone[]>;
+        if (parsedZones && typeof parsedZones === "object") {
+          setZonesByCam(parsedZones);
+        }
+      }
+    } catch {
+      // ignore invalid storage
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_CAMERAS, JSON.stringify(cameras));
+      localStorage.setItem(STORAGE_KEY_ZONES, JSON.stringify(zonesByCam));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [hydrated, cameras, zonesByCam]);
 
   const selectedCamera = cameras.find((c) => c.id === selectedId) ?? cameras[0];
   const zones = zonesByCam[selectedCamera.id] ?? [];
@@ -117,6 +157,7 @@ export default function CamerasPage() {
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     const res = await inspectVideoMagicBytes(file);
     setUploadCheck(res);
@@ -128,9 +169,9 @@ export default function CamerasPage() {
       subtitle="Register cameras, validate video uploads, and draw restricted zones or tripwires"
     >
 
-      <div className="grid gap-6 lg:grid-cols-[290px_1fr]">
-        <div className="space-y-4">
-          <div className="card-surface p-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[290px_1fr]">
+        <div className="min-w-0 space-y-4">
+          <div className="card-surface min-w-0 p-3.5 sm:p-4">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
               Cameras ({cameras.length})
             </h2>
@@ -147,9 +188,9 @@ export default function CamerasPage() {
                     }`}
                   >
                     <Camera className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-medium">{cam.name}</p>
-                      <p className="text-[11px] capitalize text-inkMuted">
+                      <p className="truncate text-[11px] capitalize text-inkMuted">
                         {cam.location} · {cam.sourceType}
                       </p>
                     </div>
@@ -183,7 +224,7 @@ export default function CamerasPage() {
             </form>
           </div>
 
-          <div className="card-surface p-4">
+          <div className="card-surface min-w-0 p-3.5 sm:p-4">
             <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-inkMuted">
               <FileVideo className="h-3.5 w-3.5" aria-hidden="true" />
               Clip Upload Check
@@ -208,24 +249,26 @@ export default function CamerasPage() {
                     : "border-severity-critical/30 bg-severity-critical/10 text-severity-critical"
                 }`}
               >
-                <p className="flex items-center gap-1 font-medium">
+                <p className="flex min-w-0 items-start gap-1.5 font-medium">
                   {uploadCheck.magicValid ? (
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   ) : (
-                    <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   )}
-                  {uploadCheck.filename} ({uploadCheck.sizeLabel})
+                  <span className="min-w-0 break-all">
+                    {uploadCheck.filename} ({uploadCheck.sizeLabel})
+                  </span>
                 </p>
-                <p className="mt-1">{uploadCheck.detail}</p>
+                <p className="mt-1 break-words">{uploadCheck.detail}</p>
               </div>
             ) : null}
           </div>
         </div>
 
-        <section className="card-surface p-5">
-          <div className="mb-4">
-            <h2 className="text-sm font-semibold">{selectedCamera.name}</h2>
-            <p className="text-xs text-inkMuted">
+        <section className="card-surface min-w-0 p-3.5 sm:p-5">
+          <div className="mb-3.5 min-w-0 sm:mb-4">
+            <h2 className="break-words text-sm font-semibold">{selectedCamera.name}</h2>
+            <p className="mt-0.5 text-xs leading-relaxed text-inkMuted">
               Draw restricted polygons (3+ points) or directional tripwires (2 points).
               Zones scale cleanly across any camera resolution.
             </p>

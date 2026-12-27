@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { BookOpenCheck, Loader2, Search, ShieldAlert, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { API_BASE_URL } from "@/lib/api/client";
+import { API_BASE_URL, readJsonSafe } from "@/lib/api/client";
 
 interface DemoPolicy {
   code: string;
@@ -110,9 +110,8 @@ export default function PoliciesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: query.trim(), top_k: 3, use_reranker: true }),
       });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body?.detail || `HTTP ${res.status}`);
-      setLiveResult(body as LiveRagResponse);
+      const body = await readJsonSafe<LiveRagResponse>(res);
+      setLiveResult(body);
     } catch (err: unknown) {
       setLiveError(err instanceof Error ? err.message : "Live search failed.");
     } finally {
@@ -132,7 +131,13 @@ export default function PoliciesPage() {
         <strong className="text-ink">Run Live Search</strong> to query indexed security policies.
       </div>
 
-      <div className="card-surface mb-5 flex flex-col gap-2.5 p-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void runLiveSearch();
+        }}
+        className="card-surface mb-5 flex flex-col gap-2.5 p-3 sm:flex-row sm:flex-wrap sm:items-center"
+      >
         <div className="relative min-w-0 w-full sm:flex-1">
           <Search
             className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-inkMuted"
@@ -158,8 +163,7 @@ export default function PoliciesPage() {
             <option value="fts">Exact Codes &amp; Keywords</option>
           </select>
           <button
-            type="button"
-            onClick={runLiveSearch}
+            type="submit"
             disabled={liveLoading}
             className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
           >
@@ -171,7 +175,7 @@ export default function PoliciesPage() {
             Run Live Search
           </button>
         </div>
-      </div>
+      </form>
 
       {liveError ? (
         <div className="mb-4 rounded-lg border border-severity-critical/30 bg-severity-critical/10 px-4 py-2.5 text-xs text-severity-critical">
@@ -229,14 +233,14 @@ export default function PoliciesPage() {
             liveResult.results.map((item, idx) => (
               <article key={item.chunk_id} className="card-surface p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-ok/15 font-mono text-xs font-semibold text-ok">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-ok/15 font-mono text-xs font-semibold text-ok">
                       {idx + 1}
                     </span>
-                    <span className="rounded bg-surfaceAlt px-2 py-0.5 font-mono text-[11px] font-medium">
+                    <span className="shrink-0 rounded bg-surfaceAlt px-2 py-0.5 font-mono text-[11px] font-medium">
                       {item.policy_code}
                     </span>
-                    <h3 className="text-sm font-semibold">{item.policy_title}</h3>
+                    <h3 className="min-w-0 break-words text-sm font-semibold">{item.policy_title}</h3>
                   </div>
                   <div className="flex gap-1.5 font-mono text-[10px]">
                     {item.vector_rank ? (
@@ -278,16 +282,16 @@ export default function PoliciesPage() {
           {ranked.map((item, idx) => {
             const barWidth = Math.max(12, Math.round((item.displayScore / maxScore) * 100));
             return (
-              <article key={item.code} className="card-surface p-5">
+              <article key={item.code} className="card-surface p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent/15 font-mono text-xs font-semibold text-accent">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent/15 font-mono text-xs font-semibold text-accent">
                       {idx + 1}
                     </span>
-                    <span className="rounded bg-surfaceAlt px-2 py-0.5 font-mono text-[11px] font-medium text-ink">
+                    <span className="shrink-0 rounded bg-surfaceAlt px-2 py-0.5 font-mono text-[11px] font-medium text-ink">
                       {item.code}
                     </span>
-                    <h3 className="text-sm font-semibold">{item.title}</h3>
+                    <h3 className="min-w-0 break-words text-sm font-semibold">{item.title}</h3>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">

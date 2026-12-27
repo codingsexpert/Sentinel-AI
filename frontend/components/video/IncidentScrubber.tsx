@@ -93,7 +93,6 @@ export function IncidentScrubber({
   const boxW = 72;
   const boxH = 148;
   const boxX = Math.max(12, Math.min(800 - boxW - 12, footX - boxW / 2));
-  const pillX = Math.max(12, Math.min(800 - 128 - 12, boxX));
   const inside = isInsideRestrictedZone(footX);
   const dwellSec =
     selectedMs > 6200 ? Math.min(3.2, Math.max(0, (Math.min(selectedMs, 12600) - 6200) / 1000)) : 0;
@@ -129,21 +128,21 @@ export function IncidentScrubber({
               />
               <rect
                 x="230"
-                y="112"
-                width="138"
-                height="24"
+                y="106"
+                width="176"
+                height="29"
                 rx="5"
                 fill="#1F1215"
                 stroke="#EF4444"
-                strokeWidth="1"
+                strokeWidth="1.5"
               />
               <text
-                x="242"
-                y="128"
+                x="244"
+                y="126"
                 fill="#FCA5A5"
-                fontSize="11.5"
+                fontSize="15"
                 fontFamily="monospace"
-                fontWeight="600"
+                fontWeight="700"
               >
                 Restricted Bay A
               </text>
@@ -172,22 +171,22 @@ export function IncidentScrubber({
                 strokeWidth="2.5"
               />
               <rect
-                x={pillX}
-                y={footY - boxH - 28}
-                width={128}
-                height="22"
-                rx="4"
+                x={Math.max(12, Math.min(800 - 166 - 12, boxX))}
+                y={footY - boxH - 34}
+                width={166}
+                height="28"
+                rx="5"
                 fill="#0F172A"
                 stroke={inside ? "#F59E0B" : "#3B82F6"}
-                strokeWidth="1"
+                strokeWidth="1.5"
               />
               <text
-                x={pillX + 8}
-                y={footY - boxH - 13}
+                x={Math.max(12, Math.min(800 - 166 - 12, boxX)) + 10}
+                y={footY - boxH - 15}
                 fill={inside ? "#FDE68A" : "#BFDBFE"}
-                fontSize="11"
+                fontSize="14"
                 fontFamily="monospace"
-                fontWeight="600"
+                fontWeight="700"
               >
                 Person · Track #1
               </text>
@@ -217,13 +216,13 @@ export function IncidentScrubber({
           <rect
             x="14"
             y="14"
-            width="140"
-            height="26"
-            rx="5"
+            width="178"
+            height="32"
+            rx="6"
             fill="rgba(11,13,16,0.88)"
-            stroke="rgba(255,255,255,0.08)"
+            stroke="rgba(255,255,255,0.12)"
           />
-          <text x="24" y="31" fill="#E2E8F0" fontSize="12" fontFamily="monospace">
+          <text x="26" y="35" fill="#E2E8F0" fontSize="15.5" fontFamily="monospace" fontWeight="600">
             {fmt(selectedMs)} / {fmt(durationMs)}
           </text>
 
@@ -232,21 +231,21 @@ export function IncidentScrubber({
             <g>
               <rect
                 x="14"
-                y="46"
-                width={inside ? 196 : 122}
-                height="22"
-                rx="4"
-                fill={inside ? "rgba(120,53,15,0.85)" : "rgba(15,23,42,0.85)"}
+                y="54"
+                width={inside ? 250 : 158}
+                height="28"
+                rx="5"
+                fill={inside ? "rgba(120,53,15,0.9)" : "rgba(15,23,42,0.9)"}
                 stroke={inside ? "#F59E0B" : "#334155"}
-                strokeWidth="1"
+                strokeWidth="1.5"
               />
               <text
-                x="23"
-                y="61"
-                fill={inside ? "#FDE68A" : "#94A3B8"}
-                fontSize="10.5"
+                x="25"
+                y="73"
+                fill={inside ? "#FDE68A" : "#CBD5E1"}
+                fontSize="14"
                 fontFamily="monospace"
-                fontWeight="600"
+                fontWeight="700"
               >
                 {inside ? `INSIDE ZONE · ${dwellSec.toFixed(1)}s` : "OUTSIDE ZONE"}
               </text>
@@ -274,28 +273,13 @@ export function IncidentScrubber({
           </button>
 
           {/* Seekbar with overlaid dots + tactile white thumb */}
-          <div className="relative flex h-6 flex-1 items-center">
+          <div className="relative flex h-8 flex-1 items-center">
             <div className="h-1.5 w-full rounded-full bg-surfaceAlt">
               <div
                 className="h-full rounded-full bg-accent"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            {markers.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => onSeek(m.timeMs)}
-                title={`${m.label} @ ${fmt(m.timeMs)}`}
-                style={{ left: `${(m.timeMs / Math.max(1, durationMs)) * 100}%` }}
-                className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface transition-transform hover:scale-125 ${MARKER_COLOR[m.severity]}`}
-                aria-label={`Jump to ${m.label}`}
-              />
-            ))}
-            <span
-              style={{ left: `${progressPct}%` }}
-              className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow ring-2 ring-accent"
-            />
             <input
               type="range"
               min={0}
@@ -303,8 +287,23 @@ export function IncidentScrubber({
               step={100}
               value={selectedMs}
               onChange={(e) => onSeek(Number(e.target.value))}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              className="absolute inset-0 z-0 h-full w-full cursor-pointer opacity-0"
               aria-label="Timeline scrubber"
+            />
+            {markers.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onSeek(m.timeMs)}
+                title={`${m.label} @ ${fmt(m.timeMs)}`}
+                style={{ left: `${(m.timeMs / Math.max(1, durationMs)) * 100}%` }}
+                className={`absolute top-1/2 z-10 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface transition-transform hover:scale-125 ${MARKER_COLOR[m.severity]}`}
+                aria-label={`Jump to ${m.label}`}
+              />
+            ))}
+            <span
+              style={{ left: `${progressPct}%` }}
+              className="pointer-events-none absolute top-1/2 z-20 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow ring-2 ring-accent"
             />
           </div>
 

@@ -775,15 +775,32 @@ as $$
     select
       c.id as chunk_id,
       row_number() over (
-        order by ts_rank_cd(c.tsv, websearch_to_tsquery('english', query_text)) desc
+        order by ts_rank_cd(
+          c.tsv
+            || setweight(to_tsvector('simple', coalesce(p.policy_code, '')), 'A')
+            || setweight(to_tsvector('english', coalesce(p.policy_title, '')), 'B'),
+          websearch_to_tsquery('english', query_text)
+        ) desc
       )::integer as f_rank
     from public.policy_chunks c
     join public.security_policies p on p.id = c.policy_id
     where c.organization_id = target_org_id
       and p.organization_id = target_org_id
       and p.is_active = true
-      and c.tsv @@ websearch_to_tsquery('english', query_text)
-    order by ts_rank_cd(c.tsv, websearch_to_tsquery('english', query_text)) desc
+      and (
+        c.tsv
+          || setweight(to_tsvector('simple', coalesce(p.policy_code, '')), 'A')
+          || setweight(to_tsvector('english', coalesce(p.policy_title, '')), 'B')
+      ) @@ (
+        websearch_to_tsquery('english', query_text)
+        || websearch_to_tsquery('simple', query_text)
+      )
+    order by ts_rank_cd(
+      c.tsv
+        || setweight(to_tsvector('simple', coalesce(p.policy_code, '')), 'A')
+        || setweight(to_tsvector('english', coalesce(p.policy_title, '')), 'B'),
+      websearch_to_tsquery('english', query_text)
+    ) desc
     limit greatest(match_count * 4, 20)
   ),
   fused as (

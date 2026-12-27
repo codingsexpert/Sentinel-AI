@@ -16,6 +16,31 @@ export interface HealthResponse {
   timestamp: string;
 }
 
+export async function readJsonSafe<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    if (text) {
+      try {
+        const data = JSON.parse(text) as { detail?: unknown };
+        if (typeof data?.detail === "string" && data.detail.trim()) {
+          message = data.detail;
+        }
+      } catch {
+        const trimmed = text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        if (trimmed && trimmed.length <= 160) message = trimmed;
+      }
+    }
+    throw new Error(message);
+  }
+  if (!text) return {} as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new Error("Server returned an unexpected response format.");
+  }
+}
+
 export async function fetchApi<T>(
   path: string,
   options: RequestInit & { token?: string } = {}
@@ -31,16 +56,5 @@ export async function fetchApi<T>(
     cache: "no-store",
   });
 
-  if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    try {
-      const data = await response.json();
-      if (typeof data?.detail === "string") message = data.detail;
-    } catch {
-      // keep default message
-    }
-    throw new Error(message);
-  }
-
-  return response.json() as Promise<T>;
+  return readJsonSafe<T>(response);
 }

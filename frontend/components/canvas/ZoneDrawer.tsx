@@ -166,11 +166,11 @@ export function ZoneDrawer({
       for (const [i, p] of points.entries()) {
         ctx.fillStyle = "#EEF1F5";
         ctx.beginPath();
-        ctx.arc(p.x * w, p.y * h, 4.5, 0, Math.PI * 2);
+        ctx.arc(p.x * w, p.y * h, 6.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = style.stroke;
-        ctx.font = "10px ui-monospace, monospace";
-        ctx.fillText(`P${i + 1}`, p.x * w + 7, p.y * h + 3);
+        ctx.font = "600 13px ui-monospace, monospace";
+        ctx.fillText(`P${i + 1}`, p.x * w + 10, p.y * h + 4);
       }
       ctx.restore();
     }
@@ -196,6 +196,7 @@ export function ZoneDrawer({
 
   function handleFrameUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     const url = URL.createObjectURL(file);
 
@@ -207,16 +208,17 @@ export function ZoneDrawer({
         drawScene();
         URL.revokeObjectURL(url);
       };
-      img.onerror = () => URL.revokeObjectURL(url);
+      img.onerror = () => {
+        setError("Could not decode the selected image.");
+        URL.revokeObjectURL(url);
+      };
       img.src = url;
     } else if (file.type.startsWith("video/")) {
       const video = document.createElement("video");
-      video.src = url;
+      video.preload = "auto";
       video.muted = true;
       video.playsInline = true;
-      video.currentTime = 0.5;
-      video.onerror = () => URL.revokeObjectURL(url);
-      video.onloadeddata = () => {
+      const captureFrame = () => {
         const off = document.createElement("canvas");
         off.width = video.videoWidth || 800;
         off.height = video.videoHeight || 450;
@@ -225,12 +227,32 @@ export function ZoneDrawer({
         const img = new Image();
         img.onload = () => {
           bgImageRef.current = img;
-          setFrameLabel(`Frame @ 0.5s: ${file.name}`);
+          setFrameLabel(`Frame @ ${video.currentTime.toFixed(1)}s: ${file.name}`);
           drawScene();
+          URL.revokeObjectURL(url);
+        };
+        img.onerror = () => {
+          setError("Could not extract a frame from the selected video.");
           URL.revokeObjectURL(url);
         };
         img.src = off.toDataURL("image/jpeg", 0.85);
       };
+      video.onerror = () => {
+        setError("Could not load the selected video file.");
+        URL.revokeObjectURL(url);
+      };
+      video.onloadedmetadata = () => {
+        const targetTime = Number.isFinite(video.duration) && video.duration > 0
+          ? Math.min(0.5, video.duration / 2)
+          : 0;
+        if (targetTime > 0) {
+          video.onseeked = captureFrame;
+          video.currentTime = targetTime;
+        } else {
+          video.onloadeddata = captureFrame;
+        }
+      };
+      video.src = url;
     }
   }
 
@@ -258,16 +280,16 @@ export function ZoneDrawer({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {/* Single clean toolbar bar */}
-      <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-canvas/70 p-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-canvas/70 p-2.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+        <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Zone name"
-            className="h-8 w-full rounded-md border border-border bg-surface px-2.5 text-xs outline-none focus:border-accent sm:w-40"
+            className="col-span-2 h-9 w-full min-w-0 rounded-md border border-border bg-surface px-2.5 text-xs outline-none focus:border-accent sm:h-8 sm:w-40"
           />
           <select
             value={shapeType}
@@ -276,7 +298,7 @@ export function ZoneDrawer({
               setPoints([]);
               setError(null);
             }}
-            className="ui-select h-8"
+            className="ui-select h-9 w-full min-w-0 sm:h-8 sm:w-auto"
           >
             <option value="polygon">Polygon (3+ pts)</option>
             <option value="tripwire">Tripwire (2 pts)</option>
@@ -284,7 +306,7 @@ export function ZoneDrawer({
           <select
             value={zoneType}
             onChange={(e) => setZoneType(e.target.value as ZoneType)}
-            className="ui-select h-8"
+            className="ui-select h-9 w-full min-w-0 sm:h-8 sm:w-auto"
           >
             <option value="restricted">Restricted</option>
             <option value="loading">Loading</option>
@@ -292,10 +314,10 @@ export function ZoneDrawer({
           </select>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surfaceAlt px-2.5 text-xs font-medium transition-colors hover:bg-border/60">
-            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-            Frame
+        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
+          <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-md border border-border bg-surfaceAlt px-2 text-xs font-medium transition-colors hover:bg-border/60 sm:h-8 sm:gap-1.5 sm:px-2.5">
+            <Upload className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">Frame</span>
             <input
               type="file"
               accept="image/*,video/mp4,video/webm"
@@ -307,10 +329,10 @@ export function ZoneDrawer({
             type="button"
             onClick={() => setPoints((prev) => prev.slice(0, -1))}
             disabled={points.length === 0}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-surfaceAlt px-2.5 text-xs transition-colors hover:bg-border/60 disabled:opacity-40"
+            className="inline-flex h-9 items-center justify-center gap-1 rounded-md border border-border bg-surfaceAlt px-2 text-xs transition-colors hover:bg-border/60 disabled:opacity-40 sm:h-8 sm:px-2.5"
           >
-            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Undo
+            <Undo2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">Undo</span>
           </button>
           <button
             type="button"
@@ -319,18 +341,18 @@ export function ZoneDrawer({
               setError(null);
             }}
             disabled={points.length === 0}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-surfaceAlt px-2.5 text-xs text-inkMuted transition-colors hover:bg-border/60 hover:text-ink disabled:opacity-40"
+            className="inline-flex h-9 items-center justify-center gap-1 rounded-md border border-border bg-surfaceAlt px-2 text-xs text-inkMuted transition-colors hover:bg-border/60 hover:text-ink disabled:opacity-40 sm:h-8 sm:px-2.5"
           >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Clear
+            <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">Clear</span>
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="inline-flex h-8 items-center gap-1 rounded-md bg-accent px-3 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+            className="inline-flex h-9 items-center justify-center gap-1 rounded-md bg-accent px-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 sm:h-8 sm:px-3"
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Save
+            <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">Save</span>
           </button>
         </div>
       </div>
@@ -341,24 +363,24 @@ export function ZoneDrawer({
         </p>
       ) : null}
 
-      <div className="overflow-hidden rounded-lg border border-border bg-canvas">
+      <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-canvas">
         <canvas
           ref={canvasRef}
           width={800}
           height={450}
           onClick={handleCanvasClick}
-          className="block h-auto w-full cursor-crosshair"
+          className="block h-auto w-full cursor-crosshair touch-manipulation"
         />
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-surfaceAlt/50 px-3 py-1.5 font-mono text-[10px] text-inkMuted sm:text-[11px]">
-          <span className="truncate">{frameLabel}</span>
-          <span>
-            Points: {points.length} · Ground-point tracking active
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-surfaceAlt/50 px-3 py-1.5 font-mono text-[10px] text-inkMuted sm:text-[11px]">
+          <span className="min-w-0 truncate">{frameLabel}</span>
+          <span className="shrink-0">
+            Points: {points.length} · Ground-point active
           </span>
         </div>
       </div>
 
-      <div className="grid items-stretch gap-4 lg:grid-cols-2">
-        <div className="flex flex-col rounded-lg border border-border bg-canvas p-3.5">
+      <div className="grid min-w-0 grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col rounded-lg border border-border bg-canvas p-3.5">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-inkMuted">
             Saved Zones ({zones.length})
           </p>
@@ -369,9 +391,9 @@ export function ZoneDrawer({
               {zones.map((z) => (
                 <li
                   key={z.id}
-                  className="flex items-center justify-between rounded-md border border-border bg-surface px-3 py-2 text-xs"
+                  className="flex min-w-0 items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 py-2 text-xs"
                 >
-                  <span className="truncate">
+                  <span className="min-w-0 truncate">
                     <strong className="font-medium">{z.name}</strong>{" "}
                     <span className="font-mono text-[11px] text-inkMuted">
                       {z.shapeType} · {z.coordinates.length} pts
@@ -380,7 +402,7 @@ export function ZoneDrawer({
                   <button
                     type="button"
                     onClick={() => onDeleteZone(z.id)}
-                    className="ml-2 text-inkMuted transition-colors hover:text-severity-critical"
+                    className="shrink-0 text-inkMuted transition-colors hover:text-severity-critical"
                     aria-label={`Delete ${z.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -391,25 +413,34 @@ export function ZoneDrawer({
           )}
         </div>
 
-        <div className="flex flex-col rounded-lg border border-border bg-canvas p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-inkMuted">
+        <div className="flex min-w-0 flex-col rounded-lg border border-border bg-canvas p-3.5">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-inkMuted">
               Zone Coordinates
             </p>
             <button
               type="button"
               onClick={() => {
-                void navigator.clipboard.writeText(
-                  JSON.stringify(
-                    { shape_type: shapeType, zone_type: zoneType, coordinates: points },
-                    null,
-                    2
-                  )
+                const text = JSON.stringify(
+                  { shape_type: shapeType, zone_type: zoneType, coordinates: points },
+                  null,
+                  2
                 );
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1500);
+                if (!navigator.clipboard?.writeText) {
+                  setError("Clipboard unavailable in this browser context.");
+                  return;
+                }
+                void navigator.clipboard
+                  .writeText(text)
+                  .then(() => {
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 1500);
+                  })
+                  .catch(() => {
+                    setError("Could not copy JSON to clipboard.");
+                  });
               }}
-              className="inline-flex items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 text-[10px] font-medium text-inkMuted hover:text-ink"
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-border bg-surface px-2 py-0.5 text-[10px] font-medium text-inkMuted hover:text-ink"
             >
               {copied ? (
                 <>
@@ -422,7 +453,7 @@ export function ZoneDrawer({
               )}
             </button>
           </div>
-          <pre className="mt-2.5 flex-1 overflow-auto rounded-md bg-surface/60 p-2.5 font-mono text-[11px] text-inkMuted">
+          <pre className="mt-2.5 max-w-full flex-1 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface/60 p-2.5 font-mono text-[11px] text-inkMuted">
             {points.length === 0
               ? "// Click the canvas to place normalized vertices"
               : JSON.stringify(

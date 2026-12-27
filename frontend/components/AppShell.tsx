@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -85,8 +85,22 @@ export function AppShell({
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileOpen]);
+
   return (
-    <div className="flex min-h-screen overflow-x-hidden bg-canvas text-ink">
+    <div className="flex min-h-screen overflow-x-clip bg-canvas text-ink">
       {/* Sticky Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface md:sticky md:top-0 md:flex md:h-screen">
         <Link
@@ -148,10 +162,10 @@ export function AppShell({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur">
-          <div className="mx-auto flex w-full max-w-7xl flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-6 md:py-3.5">
-            <div className="flex min-w-0 items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur">
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-3 md:px-6 md:py-3.5">
+            <div className="flex min-w-0 items-center justify-between gap-2.5">
+              <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setMobileOpen(true)}
@@ -161,11 +175,11 @@ export function AppShell({
                   <Menu className="h-5 w-5" />
                 </button>
                 <div className="min-w-0">
-                  <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">
+                  <h1 className="truncate text-[15px] font-semibold leading-tight tracking-tight sm:text-lg">
                     {title}
                   </h1>
                   {subtitle ? (
-                    <p className="mt-0.5 line-clamp-1 text-xs text-inkMuted">
+                    <p className="mt-0.5 line-clamp-1 text-[11px] text-inkMuted sm:text-xs">
                       {subtitle}
                     </p>
                   ) : null}
@@ -175,12 +189,18 @@ export function AppShell({
                 <ThemeToggle />
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-              {actions}
-              <div className="hidden sm:block">
+            {actions ? (
+              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                {actions}
+                <div className="hidden sm:block">
+                  <ThemeToggle />
+                </div>
+              </div>
+            ) : (
+              <div className="hidden sm:block sm:shrink-0">
                 <ThemeToggle />
               </div>
-            </div>
+            )}
           </div>
         </header>
 

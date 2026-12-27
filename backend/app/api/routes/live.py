@@ -191,6 +191,11 @@ async def review_live_incident(
 ) -> dict:
     """Persist human Confirm/Dismiss decision to Supabase."""
     _feedback_ip_limiter.check(_client_ip(request))
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", incident_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid incident ID format.",
+        )
     ok = await review_persisted_live_incident(
         settings,
         incident_id=incident_id,
