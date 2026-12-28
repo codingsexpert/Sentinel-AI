@@ -92,3 +92,11 @@ Live app runs **Next.js 15 + FastAPI** on **AWS EC2 (Amazon Linux 2023, `t3.micr
 - **[AWS EC2 Deployment Guide](deploy/aws/README.md)** — `setup-ec2.sh`, `deploy.sh`, `Caddyfile`, `systemd` units & GitHub Actions CD
 - **[Architecture, API & FinOps Details](docs/architecture.md)** — Full endpoint table, guardrails, microbenchmarks, and deployment topology
 - **[ADRs](docs/adr/)** — [Cascade Pipeline](docs/adr/001-cascade-pipeline.md) · [Hybrid RAG](docs/adr/002-hybrid-rag.md) · [Privacy Scope](docs/adr/003-privacy-no-facial-rec.md)
+
+---
+
+## License
+
+**© 2026 Mukesh Singh (`@codingsexpert`) — All Rights Reserved.**
+
+This repository is published strictly for **portfolio review and evaluation**. Copying, redistributing, re-hosting, modifying, or using this code commercially or in other projects without written permission is not permitted. See [`LICENSE`](LICENSE) for full terms.
