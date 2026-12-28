@@ -778,7 +778,7 @@ as $$
         order by ts_rank_cd(
           c.tsv
             || setweight(to_tsvector('simple', coalesce(p.policy_code, '')), 'A')
-            || setweight(to_tsvector('english', coalesce(p.policy_title, '')), 'B'),
+            || setweight(to_tsvector('english', coalesce(p.title, '')), 'B'),
           websearch_to_tsquery('english', query_text)
         ) desc
       )::integer as f_rank
@@ -790,7 +790,7 @@ as $$
       and (
         c.tsv
           || setweight(to_tsvector('simple', coalesce(p.policy_code, '')), 'A')
-          || setweight(to_tsvector('english', coalesce(p.policy_title, '')), 'B')
+          || setweight(to_tsvector('english', coalesce(p.title, '')), 'B')
       ) @@ (
         websearch_to_tsquery('english', query_text)
         || websearch_to_tsquery('simple', query_text)
@@ -798,7 +798,7 @@ as $$
     order by ts_rank_cd(
       c.tsv
         || setweight(to_tsvector('simple', coalesce(p.policy_code, '')), 'A')
-        || setweight(to_tsvector('english', coalesce(p.policy_title, '')), 'B'),
+        || setweight(to_tsvector('english', coalesce(p.title, '')), 'B'),
       websearch_to_tsquery('english', query_text)
     ) desc
     limit greatest(match_count * 4, 20)
