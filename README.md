@@ -6,13 +6,13 @@
 
 Turns camera feeds and video clips into verified, policy-grounded incidents for human review — engineered for precision, low latency, and strict API cost control.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-0F172A?style=flat-square&logo=vercel)](https://sentinel-ai-eight-pearl.vercel.app)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-AWS%20EC2-FF9900?style=flat-square&logo=amazonaws&logoColor=white)](https://sentinelai-mukesh.duckdns.org)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=nextdotjs)](https://nextjs.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.12-009688?style=flat-square&logo=fastapi)](https://fastapi.tiangolo.com)
 [![Supabase](https://img.shields.io/badge/Supabase-pgvector-3FCF8E?style=flat-square&logo=supabase)](https://supabase.com)
 [![Gemini 3.5](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-4285F4?style=flat-square&logo=google)](https://ai.google.dev)
 
-**[Live App](https://sentinel-ai-eight-pearl.vercel.app)** · **[Architecture](docs/architecture.md)** · **[ADRs](docs/adr/)**
+**[Live App](https://sentinelai-mukesh.duckdns.org)** · **[Architecture](docs/architecture.md)** · **[AWS Deploy](deploy/aws/README.md)** · **[ADRs](docs/adr/)**
 
 </div>
 
@@ -87,7 +87,8 @@ backend/.venv/bin/python eval/run_finops_bench.py
 
 ## Deployment & Docs
 
-Live app runs **Next.js 15 + FastAPI** atomically on **Vercel Services (Beta)** via [`vercel.json`](vercel.json) (same-origin `/api/v1/*`, zero CORS, zero Docker).
+Live app runs **Next.js 15 + FastAPI** on **AWS EC2 (Amazon Linux 2023, `t3.micro`)** using hardened **`systemd`** services and a **Caddy** reverse proxy with automated Let's Encrypt HTTPS (same-origin `/api/v1/*`, zero CORS, zero Docker).
 
+- **[AWS EC2 Deployment Guide](deploy/aws/README.md)** — `setup-ec2.sh`, `deploy.sh`, `Caddyfile`, `systemd` units & GitHub Actions CD
 - **[Architecture, API & FinOps Details](docs/architecture.md)** — Full endpoint table, guardrails, microbenchmarks, and deployment topology
 - **[ADRs](docs/adr/)** — [Cascade Pipeline](docs/adr/001-cascade-pipeline.md) · [Hybrid RAG](docs/adr/002-hybrid-rag.md) · [Privacy Scope](docs/adr/003-privacy-no-facial-rec.md)

@@ -1,7 +1,7 @@
 """Serverless GPU inference worker spec for Modal (scale-to-zero T4/L4).
 
 Keeps heavy ML packages (torch, ultralytics, onnxruntime-gpu, opencv) completely
-isolated from the lightweight Vercel serverless API.
+isolated from the lightweight FastAPI web API on EC2.
 
 Deploy (optional):
     pip install modal

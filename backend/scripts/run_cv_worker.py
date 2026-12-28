@@ -1,7 +1,7 @@
 """Standalone Docker-free CV worker CLI for offline MP4/WebM processing.
 
 Keeps heavy optional dependencies (opencv-python-headless, onnxruntime, ffmpeg)
-out of the lightweight Vercel serverless API bundle.
+out of the lightweight FastAPI web API bundle on EC2.
 
 Usage (from backend/ after installing optional vision extras + ffmpeg):
     .venv/bin/python scripts/run_cv_worker.py --video ../clip.mp4 --fps 2.0

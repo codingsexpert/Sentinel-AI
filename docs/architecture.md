@@ -7,7 +7,7 @@ SentinelAI converts live camera feeds and uploaded video clips into verified, po
 ```mermaid
 flowchart TD
     UI["Next.js 15 Dashboard\n(Light/Dark · Live · Zone Drawer · Scrubber · Benchmarks)"]
-    GW["Vercel Services Edge (Same-Origin, Zero CORS)"]
+    GW["Caddy TLS Edge on AWS EC2 (Same-Origin, Zero CORS)"]
     API["FastAPI Backend (/api/v1)\nRate Limits · Budget Guard · RBAC · Magic-Byte Check · GZip"]
     DB["Supabase\n(Postgres + RLS + pgvector HNSW + tsvector GIN + Private Storage)"]
     LF["Langfuse Cloud\n(Traces · Cost · Human Review Scores)"]
@@ -52,7 +52,7 @@ flowchart TD
 | **Schedule Gate** | Optional UTC monitoring window (`$0` during open hours) | `VLM_ACTIVE_START_UTC` / `END_UTC` |
 | **Multi-Tenancy & Privacy** | 2-role RBAC (`admin`, `reviewer`), RLS `(select auth.uid())`, private Storage | Signed URLs · no raw images in Langfuse |
 
-> **Serverless Note:** In-memory rate limits, caches, and budget counters reset on cold starts. Pair with a provider-level billing cap in Google AI Studio for public demos.
+> **Single-Worker Note:** On AWS EC2 (`t3.micro`), FastAPI runs with `--workers 1` so in-memory rate limits, `dHash64` caches, LRU embedding caches, and daily budget counters stay warm and unified in one process. Pair with a provider-level billing cap in Google AI Studio for public demos.
 
 ---
 
@@ -82,8 +82,8 @@ Measured `2026-12-25` on a synthetic `640×360` warehouse scene (`gemini-3.5-fla
 
 ## Deployment
 
-- **Unified Deployment (Docker-Free):** Frontend (`frontend/`, Next.js 15) and lightweight FastAPI API (`backend/`) deploy atomically on **Vercel Services (Beta)** via `vercel.json` (same-origin `/api/v1/*`, zero CORS). Leave `NEXT_PUBLIC_API_BASE_URL` unset on Vercel.
-- **Heavy CV Worker (Optional):** For offline MP4 / FFmpeg / ONNX YOLO11n jobs, deploy `backend/` natively on Render/Railway using `backend/Procfile` + `backend/requirements.txt`.
+- **Unified Deployment (AWS EC2, Zero Docker):** Frontend (`frontend/`, Next.js 15) and FastAPI API (`backend/`) run on **AWS EC2 (Amazon Linux 2023, `t3.micro`)** managed by hardened `systemd` services behind a **Caddy** reverse proxy with automated Let's Encrypt TLS (`/*` → `127.0.0.1:3000`, `/api/v1/*` → `127.0.0.1:8000`, same-origin, zero CORS). Leave `NEXT_PUBLIC_API_BASE_URL` empty in `frontend/.env.local`. See [`deploy/aws/README.md`](../deploy/aws/README.md).
+- **Heavy CV Worker (Optional):** For offline MP4 / FFmpeg / ONNX YOLO11n jobs, run `backend/scripts/run_cv_worker.py` on a dedicated worker or GPU instance (`backend/infra/modal_yolo_worker.py`).
 - **Database:** Hosted Supabase (`supabase/all_migrations.sql`, 18 tables + private `incident-evidence` bucket).
 - **Live SOP Seeding:** After creating a demo user + organization row, run `cd backend && .venv/bin/python scripts/seed_demo_policies.py`.
 
