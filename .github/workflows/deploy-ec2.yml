@@ -1,0 +1,48 @@
+name: Deploy to AWS EC2 (Zero Docker)
+
+# Defaults to manual trigger so CI stays green before EC2 secrets are configured.
+# Uncomment `push:` below once EC2_HOST, EC2_USER, and EC2_SSH_KEY secrets are set.
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aws-ec2-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: SSH Deploy to EC2
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify required secrets exist
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          if [[ -z "${EC2_HOST}" || -z "${EC2_USER}" || -z "${EC2_SSH_KEY}" ]]; then
+            echo "ERROR: Set EC2_HOST, EC2_USER, and EC2_SSH_KEY in GitHub repo secrets."
+            exit 1
+          fi
+
+      - name: Configure SSH key
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/id_ec2
+          chmod 600 ~/.ssh/id_ec2
+          ssh-keyscan -H "${{ secrets.EC2_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Run remote deploy.sh
+        run: |
+          ssh -i ~/.ssh/id_ec2 -o StrictHostKeyChecking=yes \
+            "${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}" \
+            "/opt/sentinelai/deploy/aws/deploy.sh"
+
+      - name: Clean up key
+        if: always()
+        run: rm -f ~/.ssh/id_ec2

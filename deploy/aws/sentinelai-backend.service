@@ -1,0 +1,35 @@
+[Unit]
+Description=SentinelAI FastAPI Backend (Zero-Docker)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/sentinelai/backend
+EnvironmentFile=/opt/sentinelai/backend/.env
+# Single worker keeps in-memory VLM cache, LRU embed cache & rate limits unified
+# and keeps memory usage low on AWS Free Tier (1 GB RAM).
+ExecStart=/opt/sentinelai/backend/.venv/bin/uvicorn app.main:app \
+  --host 127.0.0.1 \
+  --port 8000 \
+  --workers 1 \
+  --proxy-headers \
+  --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+
+# Basic hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/sentinelai/backend
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sentinelai-backend
+
+[Install]
+WantedBy=multi-user.target

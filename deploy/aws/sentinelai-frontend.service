@@ -1,0 +1,30 @@
+[Unit]
+Description=SentinelAI Next.js 15 Frontend (Zero-Docker)
+After=network-online.target sentinelai-backend.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/sentinelai/frontend
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+Environment=NODE_OPTIONS=--max-old-space-size=512
+EnvironmentFile=-/opt/sentinelai/frontend/.env.local
+ExecStart=/usr/bin/npm run start -- -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+
+# Basic hardening
+NoNewPrivileges=true
+PrivateTmp=true
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sentinelai-frontend
+
+[Install]
+WantedBy=multi-user.target
